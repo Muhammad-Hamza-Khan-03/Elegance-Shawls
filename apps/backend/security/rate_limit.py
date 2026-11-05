@@ -67,7 +67,8 @@ class RateLimitMiddleware:
         client = request.client.host if request.client else "unknown"
         # Event batches are anonymous POSTs with their own, tighter limit (never exempted).
         is_events = request.url.path.startswith("/v1/events")
-        is_search = request.url.path.rstrip("/") == "/v1/search"  # anonymous read-only POST: public limit
+        # anonymous POSTs that never mutate: public limit
+        is_search = request.url.path.rstrip("/") in {"/v1/search", "/v1/assistant/stream"}
         is_admin = not is_events and not is_search and (
             request.url.path.startswith(("/products/admin", "/v1/admin")) or request.method != "GET"
         )
