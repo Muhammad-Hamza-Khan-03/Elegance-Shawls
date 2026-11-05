@@ -167,6 +167,22 @@ export const api = {
       .filter((p: Product) => p.status === 'active');
   },
 
+  // Pages /products/ (keyset cursor) until every id is found; bounded to 20 pages (2000 products).
+  findProducts: async (ids: string[], signal?: AbortSignal): Promise<Product[]> => {
+    const want = new Set(ids);
+    const found: Product[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 20 && want.size > found.length; page++) {
+      const q = `limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+      const data = await handleResponse(await fetch(`${getApiUrl()}/products/?${q}`, { signal, headers: apiHeaders() }));
+      found.push(...extractItems(data).map((p) => mapBackendProduct(p)).filter((p) => want.has(p.id) && p.status === 'active'));
+      const next = (data as { next_cursor?: unknown } | null)?.next_cursor;
+      cursor = typeof next === 'string' && next ? next : null;
+      if (!cursor) break;
+    }
+    return found;
+  },
+
   // GET /products/slug/:slug
   getProductBySlug: async (slug: string): Promise<Product | undefined> => {
     try {
