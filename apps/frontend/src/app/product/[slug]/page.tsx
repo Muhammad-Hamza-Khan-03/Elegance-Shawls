@@ -37,6 +37,10 @@ export default async function ProductDetailPage({
     notFound();
   }
 
+  const related = (await api.getProductPage().catch(() => ({ items: [] }))).items
+    .filter((item) => item.category === product.category && item.slug !== product.slug)
+    .slice(0, 4);
+
   const productUrl = absoluteUrl(`/product/${product.slug}`);
   const structuredData = {
     '@context': 'https://schema.org',
@@ -58,6 +62,6 @@ export default async function ProductDetailPage({
 
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }} />
-    <ProductExperience product={product} siteUrl={process.env.NEXT_PUBLIC_SITE_URL || ''} whatsappNumber={process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || ''} />
+    <ProductExperience product={product} siteUrl={process.env.NEXT_PUBLIC_SITE_URL || ''} whatsappNumber={process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || ''} related={related} />
   </>;
 }
