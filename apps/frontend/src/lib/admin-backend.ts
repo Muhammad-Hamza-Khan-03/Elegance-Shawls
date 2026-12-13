@@ -84,9 +84,10 @@ export const proxyAdminRequest = async (request: Request, backendPath: string) =
 
   let body: BodyInit | undefined;
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    const text = await request.text();
-    if (text) {
-      body = text;
+    // File uploads are binary: reading them as text would corrupt the bytes.
+    const payload = contentType?.toLowerCase().startsWith('multipart/') ? await request.arrayBuffer() : await request.text();
+    if (typeof payload === 'string' ? payload : payload.byteLength) {
+      body = payload;
     }
   }
 

@@ -8,6 +8,7 @@ Set these values in the deployment platform's encrypted secret/environment store
 |---|---|---|
 | `DATABASE_URL` | backend, ingestion worker, `migrate` | `postgresql+asyncpg://` URL of the least-privilege application role. Required: the backend refuses to start without it. In `compose.yaml` it is built from the `POSTGRES_*` values. |
 | `ADMIN_API_KEY`, `ADMIN_LEGACY_KEY_EXPIRES_AT` | backend (and a trusted Quill server if still on the shared key) | **Legacy fallback, not the admin sign-in.** The key (at least 32 random bytes, sent as `X-Admin-Key`) is honoured only while the expiry (ISO 8601 with offset, e.g. `2026-12-31T00:00:00+00:00`) is in the future; otherwise it is rejected. Leave both empty once individual accounts exist (see "Admin sign-in protection"). The Next.js frontend does not read it. Never expose it through a `NEXT_PUBLIC_*` variable. |
+| `UPLOAD_S3_ENDPOINT`, `UPLOAD_S3_BUCKET`, `UPLOAD_S3_ACCESS_KEY_ID`, `UPLOAD_S3_SECRET_ACCESS_KEY`, `UPLOAD_PUBLIC_BASE_URL` | backend | **Optional: admin photo uploads** (Cloudflare R2 or any S3-compatible bucket). All of endpoint, both keys and the public URL must be set, otherwise the admin uploader answers 503 and nothing else changes. See OPERATIONS.md, "Admin photo uploads". |
 | `ALLOWED_ORIGINS` | backend | Exact comma-separated HTTPS storefront origin(s), with no wildcard |
 | `NEXT_PUBLIC_API_URL` | frontend | Public HTTPS backend origin; baked into the frontend build |
 | `NEXT_PUBLIC_SITE_URL` | frontend | Canonical public HTTPS storefront origin; baked into the frontend build |

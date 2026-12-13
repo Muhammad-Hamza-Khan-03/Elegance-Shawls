@@ -112,6 +112,19 @@ The legacy `ADMIN_API_KEY` is an expiring fallback (accepted only before `ADMIN_
 
 Review Dependabot pull requests weekly. Merge only after CI and compatibility review. Apply security updates promptly, avoid unreviewed major upgrades, review rate-limit behavior and logs monthly, and rehearse rollback and restore procedures before high-traffic campaigns.
 
+## Admin photo uploads
+
+Staff upload product photos (PNG or JPG, up to 4 MB) from the admin product editor. The backend validates the file by decoding it, strips camera metadata (EXIF, GPS), scales anything over 2400 px, stores it in an S3-compatible bucket under a content-hash key and returns the public URL, which the product then saves like any other image URL. Photos are served from the bucket, never through this API.
+
+**Setup (Cloudflare R2), owner actions:**
+1. Create a bucket and an R2 API token with *Object Read & Write* on that bucket only.
+2. Make the bucket public: enable its `r2.dev` URL, or attach a custom domain (recommended for production: the `r2.dev` URL is rate-limited and meant for testing).
+3. On the backend set `UPLOAD_S3_ENDPOINT` (`https://<account-id>.r2.cloudflarestorage.com`, the bucket suffix is accepted), `UPLOAD_S3_BUCKET`, `UPLOAD_S3_ACCESS_KEY_ID`, `UPLOAD_S3_SECRET_ACCESS_KEY` and `UPLOAD_PUBLIC_BASE_URL`, then restart. Keep the keys in the secret store, never in git.
+
+**Free-tier guard:** before each upload the backend sums the bucket's size (cached for five minutes) and refuses new uploads with HTTP 507 once it reaches `UPLOAD_BLOCK_AT_PERCENT` (default 90) of `UPLOAD_STORAGE_LIMIT_BYTES` (default 10 GB, the R2 free allowance). Photos already stored keep working. To continue: delete unused objects, or raise the limit after moving to a paid plan.
+
+**Failure modes:** unconfigured = 503 (nothing else is affected); storage error = 502 with a generic message and the detail in the log; oversized or non-image file = 413 / 415 / 422. Every upload is audited like other admin writes. Deleting a product does not delete its photos from the bucket.
+
 ## AI platform services (local foundation)
 
 Not deployed by `compose.yaml`; they run from `compose.ai.yaml` for development until the separately approved hosting decisions are made.

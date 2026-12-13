@@ -247,7 +247,7 @@ export const StagedProductCard = ({ item, busy = false, onAction, suggest = fetc
   const field = (value?: string | null) => (value ? value : <span aria-label="not provided">Not provided</span>);
 
   return (
-    <article className="overflow-hidden rounded-3xl border border-[#dfe3df] bg-white shadow-sm" data-testid="staged-product">
+    <article className="overflow-hidden rounded-2xl border border-line bg-white" data-testid="staged-product">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[#f1f2ef] bg-[#f6f7f5] px-6 py-5">
         <div className="min-w-0 space-y-2">
           <span className="inline-block rounded-full bg-[#0b2b26] px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white">
@@ -448,17 +448,17 @@ export const StagedProductReview = () => {
   return (
     <section className="space-y-6">
       <div>
-        <h2 className="font-heading text-3xl font-semibold">Staged products</h2>
+        <h1 className="text-3xl">Staged products</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-[#52645f]">Imported products stay hidden until you approve and publish them. Check the details, set the PKR price and stock, then approve.</p>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3 rounded-3xl border border-[#dfe3df] bg-white p-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-4">
         <label className="text-sm">Product path on the configured source
-          <input className="mt-1 block w-72 rounded-lg border border-[#6f847d] px-2 py-1" placeholder="/products/example-handle" value={path} onChange={(e) => setPath(e.target.value)} />
+          <input className="mt-1 block h-11 w-72 rounded-lg border border-input px-3" placeholder="/products/example-handle" value={path} onChange={(e) => setPath(e.target.value)} />
         </label>
         <Button disabled={!path.trim()} onClick={queue}><Plus className="h-4 w-4" /> Queue ingestion</Button>
         <label className="ml-auto text-sm">Status
-          <select className="mt-1 block rounded-lg border border-[#6f847d] px-2 py-1" value={filter} onChange={(e) => setFilter(e.target.value as StagedStatus | 'all')}>
+          <select className="mt-1 block h-11 rounded-lg border border-input px-3" value={filter} onChange={(e) => setFilter(e.target.value as StagedStatus | 'all')}>
             <option value="all">All</option>
             {STAGED_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
           </select>
@@ -468,8 +468,8 @@ export const StagedProductReview = () => {
         </Button>
       </div>
 
-      {error ? <p role="alert" className="rounded-2xl bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
-      {notice ? <p role="status" className="rounded-2xl bg-green-50 p-3 text-sm text-green-800">{notice}</p> : null}
+      {error ? <p role="alert" className="rounded-xl border border-ruby/40 bg-white p-3 text-sm font-medium text-ruby">{error}</p> : null}
+      {notice ? <p role="status" className="rounded-xl border border-leaf/30 bg-sage p-3 text-sm font-medium text-leaf">{notice}</p> : null}
 
       <div className="space-y-8">
         {!loading && items.length === 0 && !error ? <p className="text-sm text-[#52645f]">No staged products for this filter.</p> : null}
