@@ -32,7 +32,7 @@ export const AssistantLauncher = () => {
         ref={button} type="button" onClick={() => { setOpened(true); setOpen((v) => !v); }}
         aria-label={open ? 'Close shopping assistant' : 'Open shopping assistant'}
         aria-expanded={open}
-        className={`fixed bottom-5 end-5 z-40 flex size-14 items-center justify-center rounded-full bg-[#2f241f] text-white shadow-xl motion-safe:transition-transform motion-safe:hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a6b3f] ${open ? 'max-sm:hidden' : ''}`}
+        className={`fixed bottom-20 end-4 md:bottom-5 md:end-5 z-40 flex size-14 items-center justify-center rounded-full bg-[#0b2b26] text-white shadow-xl motion-safe:transition-transform motion-safe:hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f6b4a] ${open ? 'max-sm:hidden' : ''}`}
       >
         <MessageCircle className="size-6" aria-hidden />
       </button>

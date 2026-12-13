@@ -22,6 +22,7 @@ from routes.job_routes import router as job_router
 from routes.search_routes import router as search_router   # POST /v1/search and /v1/search/hybrid
 from routes.llm_routes import router as llm_router, admin_router as llm_admin_router
 from routes.admin_routes import accounts_router, audit_router, auth_router
+from routes.upload_routes import router as upload_router
 from observability.request_log import RequestLogMiddleware
 from observability.tracing import configure_exporters
 from security.admin_auth import legacy_key_enabled, legacy_key_expiry
@@ -83,6 +84,7 @@ def create_app() -> FastAPI:
     app.include_router(search_router)
     app.include_router(ingestion_router)
     app.include_router(enrichment_router)
+    app.include_router(upload_router)
     app.include_router(job_router)
     app.include_router(llm_router)
     app.include_router(llm_admin_router)

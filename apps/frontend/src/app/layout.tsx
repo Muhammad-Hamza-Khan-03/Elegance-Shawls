@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { Figtree } from "next/font/google";
 import { Toaster } from "sonner";
 import { MainLayout } from "@/components/layout/mainLayout";
 import { getSiteUrl } from "@/lib/site";
+
+const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree", display: "swap" });
 
 const siteUrl = getSiteUrl();
 
@@ -27,11 +30,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={figtree.variable}>
       <body className="antialiased">
         <a href="#main-content" className="skip-link">Skip to main content</a>
         <MainLayout>{children}</MainLayout>
-        <Toaster position="top-right" richColors />
+        <Toaster position="top-center" richColors />
       </body>
     </html>
   );

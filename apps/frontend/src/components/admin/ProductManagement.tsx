@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { ImageUploader } from '@/components/admin/ImageUploader';
+import { PhotoManager } from '@/components/admin/PhotoManager';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Archive, Check, Edit3, Loader2, Plus, RefreshCcw, Search, Settings2, Sparkles, Trash2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Archive, Check, Edit3, Loader2, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { ActionErrorBanner } from '@/components/admin/ActionErrorBanner';
-import { formatCurrency } from '@/lib/whatsapp';
 import { PRODUCT_CATEGORIES, CATEGORY_LABELS, type ProductCategory } from '@/lib/categories';
 
 const productStatuses = ['active', 'draft', 'out_of_stock', 'archived'] as const;
@@ -209,10 +209,10 @@ const statusLabel: Record<ProductStatus, string> = {
 };
 
 const statusClasses: Record<ProductStatus, string> = {
-  active: 'bg-emerald-100 text-emerald-800',
-  draft: 'bg-amber-100 text-amber-900',
-  out_of_stock: 'bg-rose-100 text-rose-800',
-  archived: 'bg-slate-200 text-slate-800',
+  active: 'bg-sage text-leaf',
+  draft: 'bg-gold-soft text-amber-dot',
+  out_of_stock: 'bg-[#fbe9e7] text-ruby',
+  archived: 'bg-mist text-ink-soft',
 };
 
 const normalizeError = (value: unknown) => {
@@ -241,6 +241,9 @@ export function AdminProductManager() {
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<ProductCategory | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [tab, setTab] = useState<'details' | 'variants' | 'photos'>('details');
+  const drawer = useRef<HTMLDialogElement>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -272,11 +275,20 @@ export function AdminProductManager() {
   const searchParams = useSearchParams();
   const requestedId = searchParams?.get('product') ?? null;
 
+  const wantsNew = searchParams?.get('new') === '1';
   useEffect(() => {
     // Loads on mount and again when the header search deep-links to a product.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void loadProducts(requestedId);
+    void loadProducts(requestedId).then(() => { if (requestedId) setDrawerOpen(true); });
   }, [requestedId]);
+
+  // The editor is a native modal dialog: focus trap, Escape and an inert page behind it come for free.
+  useEffect(() => {
+    const dialog = drawer.current;
+    if (!dialog) return;
+    if (drawerOpen && !dialog.open) dialog.showModal();
+    if (!drawerOpen && dialog.open) dialog.close();
+  }, [drawerOpen]);
 
   const filteredProducts = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -311,14 +323,24 @@ export function AdminProductManager() {
     const id = getProductId(product);
     setSelectedId(id);
     setForm(toForm(product));
-    setNotice(`Editing ${product.name}.`);
+    setNotice('');
+    setTab('details');
+    setDrawerOpen(true);
   };
 
   const startNewProduct = () => {
     setSelectedId(null);
     setForm(emptyForm());
-    setNotice('Creating a new product.');
+    setNotice('');
+    setTab('details');
+    setDrawerOpen(true);
   };
+
+  useEffect(() => {
+    // The top bar's "New product" links here with ?new=1.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (wantsNew) startNewProduct();
+  }, [wantsNew]);
 
   const updateVariant = (uiId: string, field: keyof ProductFormVariant, value: string) => {
     setForm((current) => ({
@@ -341,12 +363,12 @@ export function AdminProductManager() {
   const validateForm = () => {
     if (!form.name.trim()) return 'Product name is required.';
     if (!form.slug.trim()) return 'Product slug is required.';
-    if (!form.cover_image_url.trim()) return 'A cover image URL is required.';
+    if (!form.cover_image_url.trim()) return 'A cover image is required.';
     if (!form.variants.length) return 'At least one variant is required.';
 
     for (const variant of form.variants) {
       if (!variant.name.trim()) return 'Every variant needs a name.';
-      if (!variant.image_url.trim()) return 'Every variant needs an image URL.';
+      if (!variant.image_url.trim()) return 'Every variant needs an image.';
       if (variant.price.trim() === '') return 'Every variant needs a price.';
       if (!Number.isFinite(Number(variant.price))) return 'Variant prices must be numeric.';
       if (!Number.isFinite(Number(variant.stock))) return 'Variant stock must be numeric.';
@@ -381,6 +403,7 @@ export function AdminProductManager() {
       await loadProducts(savedId);
       setSelectedId(savedId);
       setForm(toForm(saved));
+      setDrawerOpen(false);
     } catch (err) {
       setActionError(normalizeError(err));
     } finally {
@@ -420,371 +443,171 @@ export function AdminProductManager() {
   };
 
   const selectedKey = selectedProduct ? getProductId(selectedProduct) : 'new';
-  const selectedSummary = selectedProduct
-    ? `${selectedProduct.status.replace(/_/g, ' ')} · ${selectedProduct.variants.length} variant${selectedProduct.variants.length === 1 ? '' : 's'}`
-    : 'Start a new product from scratch.';
+  const field = 'h-11 w-full rounded-lg border border-input bg-white px-3 text-sm outline-none focus:border-forest focus:ring-2 focus:ring-gold/60';
+  const area = 'w-full rounded-lg border border-input bg-white px-3 py-2.5 text-sm outline-none focus:border-forest focus:ring-2 focus:ring-gold/60';
+  const set = <K extends keyof ProductFormState>(key: K, value: ProductFormState[K]) => setForm((current) => ({ ...current, [key]: value }));
+  const photos = useMemo(() => [...new Set([form.cover_image_url.trim(), ...splitLines(form.images)].filter(Boolean))], [form.cover_image_url, form.images]);
+  const setPhotos = (list: string[]) => setForm((current) => ({ ...current, cover_image_url: list[0] ?? '', images: list.join('\n') }));
+  const tabs = [['details', 'Details'], ['variants', 'Colours and stock'], ['photos', 'Photos']] as const;
+  const counts = { all: products.length, active: summary.active, draft: summary.draft, archived: products.filter((p) => p.status === 'archived').length };
+  const statusTabs: [StatusFilter, string, number][] = [['all', 'All', counts.all], ['active', 'Live', counts.active], ['draft', 'Draft', counts.draft], ['archived', 'Archived', counts.archived]];
+  const quiet = 'inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-3 text-sm font-semibold hover:bg-mist';
 
   return (
-    <main id="main-content" className="space-y-8">
-      <section className="rounded-[2rem] border border-[#e7dac8] bg-white p-8 shadow-sm">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-          <div className="max-w-3xl space-y-4">
-            <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#9a6b3f]">Products</p>
-            <h1 className="font-heading text-4xl font-semibold tracking-tight">Product management workspace</h1>
-            <p className="leading-7 text-[#6f625a]">
-              Manage the catalogue, edit product details, publish or archive items, and update stock directly from the admin shell.
-            </p>
+    <main id="main-content" className="space-y-6">
+      <div>
+        <h1 className="text-3xl">Products</h1>
+        <p className="mt-1 text-ink-soft">Edit details, set stock per colour, publish or archive.</p>
+      </div>
+
+      {notice ? <p role="status" className="rounded-xl border border-leaf/30 bg-sage px-4 py-3 text-sm font-medium text-leaf">{notice}</p> : null}
+      <ActionErrorBanner message={drawerOpen ? '' : actionError} />
+
+      <section aria-label="Product list" className="rounded-2xl border border-line bg-white">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line px-5">
+          <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-x-6">
+            {statusTabs.map(([key, label, count]) => (
+              <button key={key} type="button" aria-pressed={statusFilter === key} onClick={() => setStatusFilter(key)} className={`flex min-h-12 items-center gap-2 border-b-2 text-sm font-bold ${statusFilter === key ? 'border-forest' : 'border-transparent text-ink-soft hover:text-forest'}`}>
+                {label}<span className="rounded-full bg-mist px-2 py-0.5 text-xs">{count}</span>
+              </button>
+            ))}
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Button type="button" variant="outline" className="rounded-full border-[#d8c8b4] bg-transparent px-5" onClick={startNewProduct}>
-              <Plus className="h-4 w-4" />
-              New product
-            </Button>
-            <Button type="button" variant="outline" className="rounded-full border-[#d8c8b4] bg-transparent px-5" onClick={() => loadProducts(selectedId)}>
-              <RefreshCcw className="h-4 w-4" />
-              Refresh
-            </Button>
+          <p className="ml-auto text-sm text-ink-soft">Showing {filteredProducts.length} of {products.length}</p>
+        </div>
+
+        <div className="flex flex-wrap gap-3 p-5">
+          <div className="relative min-w-60 flex-1">
+            <label htmlFor="product-filter" className="sr-only">Search products</label>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" aria-hidden="true" />
+            <input id="product-filter" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name, slug, material or item number" className={`${field} pl-10`} />
+          </div>
+          <div>
+            <label htmlFor="category-filter" className="sr-only">Category</label>
+            <select id="category-filter" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value as ProductCategory | 'all')} className={`${field} w-44`}>
+              <option value="all">All categories</option>
+              {PRODUCT_CATEGORIES.map((category) => <option key={category} value={category}>{CATEGORY_LABELS[category]}</option>)}
+            </select>
           </div>
         </div>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <article className="rounded-3xl bg-[#fbf7f0] p-5">
-            <p className="text-sm text-[#6f625a]">Total products</p>
-            <p className="mt-2 text-3xl font-semibold">{summary.total}</p>
-          </article>
-          <article className="rounded-3xl bg-[#fbf7f0] p-5">
-            <p className="text-sm text-[#6f625a]">Published</p>
-            <p className="mt-2 text-3xl font-semibold">{summary.active}</p>
-          </article>
-          <article className="rounded-3xl bg-[#fbf7f0] p-5">
-            <p className="text-sm text-[#6f625a]">Drafts</p>
-            <p className="mt-2 text-3xl font-semibold">{summary.draft}</p>
-          </article>
-          <article className="rounded-3xl bg-[#fbf7f0] p-5">
-            <p className="text-sm text-[#6f625a]">Low stock products</p>
-            <p className="mt-2 text-3xl font-semibold">{summary.lowStock}</p>
-          </article>
-        </div>
+        {loading ? (
+          <div role="status" aria-live="polite" className="border-t border-line p-10 text-center text-ink-soft"><Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" />Loading products…</div>
+        ) : error ? (
+          <div role="alert" className="m-5 rounded-xl border border-ruby/40 p-5 text-ruby"><p className="font-bold">Unable to load products.</p><p className="mt-1 text-sm">{error}</p></div>
+        ) : filteredProducts.length === 0 ? (
+          <div className="border-t border-line p-10 text-center"><p className="font-bold">No products match the current filters.</p><p className="mt-1 text-sm text-ink-soft">Add a product or widen the search.</p></div>
+        ) : (
+          <div className="overflow-x-auto border-t border-line">
+            <table className="w-full text-left text-sm">
+              <thead className="hidden bg-mist/70 text-ink-soft md:table-header-group"><tr><th scope="col" className="px-5 py-3 font-semibold">Product</th><th scope="col" className="px-3 py-3 font-semibold">Status</th><th scope="col" className="px-3 py-3 text-right font-semibold">Price</th><th scope="col" className="px-3 py-3 text-right font-semibold">Stock</th><th scope="col" className="px-5 py-3 text-right font-semibold">Actions</th></tr></thead>
+              <tbody className="block divide-y divide-line md:table-row-group">
+                {filteredProducts.map((product) => {
+                  const productId = getProductId(product);
+                  const totalStock = product.variants.reduce((sum, variant) => sum + Number(variant.stock || 0), 0);
+                  return (
+                    <tr key={productId} className={`grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-4 md:table-row md:p-0 ${productId === selectedId && drawerOpen ? 'bg-sage/40' : ''}`}>
+                      <td className="col-span-2 md:table-cell md:px-5 md:py-3">
+                        <div className="flex items-center gap-4">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={product.cover_image_url} alt="" referrerPolicy="no-referrer" className="h-12 w-12 shrink-0 rounded-xl bg-mist object-cover" />
+                          <div className="min-w-0"><p className="font-bold">{product.name}</p><p className="truncate text-xs text-ink-soft">{[product.slug, product.item_number, CATEGORY_LABELS[product.category]].filter(Boolean).join(', ')}</p></div>
+                        </div>
+                      </td>
+                      <td className="md:table-cell md:px-3 md:py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${statusClasses[product.status]}`}>{statusLabel[product.status]}</span></td>
+                      <td className="text-right font-semibold md:table-cell md:px-3 md:py-3">{product.currency} {product.price?.toLocaleString() ?? '–'}</td>
+                      <td className="col-span-2 text-sm md:table-cell md:px-3 md:py-3 md:text-right">{totalStock}<span className="block text-xs text-ink-soft">{product.variants.length} colour{product.variants.length === 1 ? '' : 's'}</span></td>
+                      <td className="col-span-2 md:table-cell md:px-5 md:py-3">
+                        <div className="flex flex-wrap gap-2 md:justify-end">
+                          <button type="button" onClick={() => selectProduct(product)} className={quiet}><Edit3 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Edit<span className="sr-only"> {product.name}</span></button>
+                          {product.status !== 'active' ? <button type="button" onClick={() => updateStatus(product, 'active')} className={quiet}><Check className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Publish<span className="sr-only"> {product.name}</span></button>
+                            : <button type="button" onClick={() => updateStatus(product, 'draft')} className={quiet}><Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Unpublish<span className="sr-only"> {product.name}</span></button>}
+                          {product.status !== 'archived' && <button type="button" onClick={() => updateStatus(product, 'archived')} className={`${quiet} text-ruby`}><Archive className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Archive<span className="sr-only"> {product.name}</span></button>}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-        <div className="space-y-4 rounded-[2rem] border border-[#e7dac8] bg-white p-6 shadow-sm">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.28em] text-[#9a6b3f]">Catalogue list</p>
-              <h2 className="font-heading mt-2 text-2xl font-semibold">Existing products</h2>
-              <p className="mt-2 text-sm text-[#6f625a]">Select a product to edit, republish, adjust stock, or archive.</p>
-            </div>
-            <div className="text-sm text-[#6f625a]">Showing {filteredProducts.length} of {products.length}</div>
-          </div>
-
-          <div className="grid gap-3 lg:grid-cols-3">
-            <label className="rounded-2xl border border-[#e7dac8] bg-[#fbf7f0] p-4 text-sm">
-              <span className="mb-2 flex items-center gap-2 font-semibold text-[#2f241f]"><Search className="h-4 w-4" /> Search</span>
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search by name, slug, material, item #"
-                className="w-full bg-transparent text-[#2f241f] outline-none placeholder:text-[#8f8074]"
-              />
-            </label>
-            <label className="rounded-2xl border border-[#e7dac8] bg-[#fbf7f0] p-4 text-sm">
-              <span className="mb-2 flex items-center gap-2 font-semibold text-[#2f241f]"><Settings2 className="h-4 w-4" /> Category</span>
-              <select
-                value={categoryFilter}
-                onChange={(event) => setCategoryFilter(event.target.value as ProductCategory | 'all')}
-                className="w-full bg-transparent text-[#2f241f] outline-none"
-              >
-                <option value="all">All categories</option>
-                {PRODUCT_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>{CATEGORY_LABELS[category]}</option>
-                ))}
-              </select>
-            </label>
-            <label className="rounded-2xl border border-[#e7dac8] bg-[#fbf7f0] p-4 text-sm">
-              <span className="mb-2 flex items-center gap-2 font-semibold text-[#2f241f]"><Sparkles className="h-4 w-4" /> Status</span>
-              <select
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
-                className="w-full bg-transparent text-[#2f241f] outline-none"
-              >
-                <option value="all">All statuses</option>
-                {productStatuses.map((status) => (
-                  <option key={status} value={status}>{statusLabel[status]}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <ActionErrorBanner message={actionError} />
-          {loading ? (
-            <div role="status" aria-live="polite" className="rounded-3xl border border-dashed border-[#e7dac8] p-10 text-center text-[#6f625a]">
-              <Loader2 className="mx-auto h-6 w-6 animate-spin" />
-              Loading products…
-            </div>
-          ) : error ? (
-            <div role="alert" className="rounded-3xl border border-red-200 bg-red-50 p-6 text-red-800">
-              <p className="font-semibold">Unable to load product management data.</p>
-              <p className="mt-2 text-sm">{error}</p>
-            </div>
-          ) : filteredProducts.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-[#e7dac8] bg-[#fbf7f0] p-10 text-center text-[#6f625a]">
-              <p className="text-lg font-semibold text-[#2f241f]">No products match the current filters.</p>
-              <p className="mt-2 text-sm">Create a new item or broaden the search to continue.</p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {filteredProducts.map((product) => {
-                const productId = getProductId(product);
-                const isSelected = productId === selectedId;
-                const totalStock = product.variants.reduce((sum, variant) => sum + Number(variant.stock || 0), 0);
-
-                return (
-                  <article
-                    key={productId}
-                    className={`rounded-[1.75rem] border p-5 transition ${isSelected ? 'border-[#2f241f] bg-[#fbf7f0]' : 'border-[#e7dac8] bg-white'}`}
-                  >
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                      <div className="space-y-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusClasses[product.status]}`}>
-                            {statusLabel[product.status]}
-                          </span>
-                          <span className="text-xs uppercase tracking-[0.24em] text-[#9a6b3f]">{product.category}</span>
-                        </div>
-                        <h3 className="text-2xl font-semibold text-[#2f241f]">{product.name}</h3>
-                        <p className="text-sm text-[#6f625a]">{product.slug} · {product.item_number || 'No item number'} · {product.currency} {product.price?.toLocaleString() ?? 'price auto-derived'}</p>
-                        <p className="text-sm text-[#6f625a]">{product.variants.length} variant{product.variants.length === 1 ? '' : 's'} · {totalStock} total stock</p>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <Button type="button" variant="outline" className="rounded-full border-[#d8c8b4] bg-transparent px-4" onClick={() => selectProduct(product)}>
-                          <Edit3 className="h-4 w-4" />
-                          Edit
-                        </Button>
-                        {product.status !== 'active' && (
-                          <Button type="button" variant="outline" className="rounded-full border-[#d8c8b4] bg-transparent px-4" onClick={() => updateStatus(product, 'active')}>
-                            <Check className="h-4 w-4" />
-                            Publish
-                          </Button>
-                        )}
-                        {product.status === 'active' && (
-                          <Button type="button" variant="outline" className="rounded-full border-[#d8c8b4] bg-transparent px-4" onClick={() => updateStatus(product, 'draft')}>
-                            <Sparkles className="h-4 w-4" />
-                            Unpublish
-                          </Button>
-                        )}
-                        {product.status !== 'archived' && (
-                          <Button type="button" variant="destructive" className="rounded-full px-4" onClick={() => updateStatus(product, 'archived')}>
-                            <Archive className="h-4 w-4" />
-                            Archive
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="mt-5 grid gap-3 md:grid-cols-2">
-                      {product.variants.slice(0, 4).map((variant) => (
-                        <button
-                          key={getVariantId(variant) || variant.name}
-                          type="button"
-                          onClick={() => selectProduct(product)}
-                          className="rounded-2xl border border-[#e7dac8] bg-white p-4 text-left text-sm text-[#6f625a] transition hover:border-[#c8b39b]"
-                        >
-                          <p className="font-semibold text-[#2f241f]">{variant.name}</p>
-                          <p className="mt-1">{[variant.color, variant.size].filter(Boolean).join(' · ') || 'Variant details pending'}</p>
-                          <p className="mt-1">{formatCurrency(variant.price, variant.currency)} · {variant.stock} in stock</p>
-                          <p className="mt-1 text-xs uppercase tracking-[0.22em] text-[#9a6b3f]">Edit stock in the form to the right</p>
-                        </button>
-                      ))}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-4 rounded-[2rem] border border-[#e7dac8] bg-white p-6 shadow-sm">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.28em] text-[#9a6b3f]">Create and edit</p>
-              <h2 className="font-heading mt-2 text-2xl font-semibold">{selectedProduct ? `Editing ${selectedProduct.name}` : 'New product draft'}</h2>
-              <p className="mt-2 text-sm text-[#6f625a]">{selectedSummary}</p>
-            </div>
-            <Button type="button" variant="outline" className="rounded-full border-[#d8c8b4] bg-transparent px-4" onClick={startNewProduct}>
-              <Plus className="h-4 w-4" />
-              Clear form
-            </Button>
-          </div>
-
-          {notice ? (
-            <p role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-              {notice}
-            </p>
-          ) : null}
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <label className="space-y-2 text-sm font-medium">
-              <span>Product name</span>
-              <input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" placeholder="Classic Pashmina" />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>Slug</span>
-              <input value={form.slug} onChange={(event) => setForm((current) => ({ ...current, slug: event.target.value }))} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" placeholder="classic-pashmina" />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>Cover image URL</span>
-              <input value={form.cover_image_url} onChange={(event) => setForm((current) => ({ ...current, cover_image_url: event.target.value }))} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" placeholder="https://…" />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>Category</span>
-              <select value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value as ProductCategory }))} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3">
-                {PRODUCT_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>{CATEGORY_LABELS[category]}</option>
-                ))}
-              </select>
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>Base price</span>
-              <input type="number" min={0} value={form.price} onChange={(event) => setForm((current) => ({ ...current, price: event.target.value }))} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" placeholder="Optional, derived from variants" />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>Currency</span>
-              <input value={form.currency} onChange={(event) => setForm((current) => ({ ...current, currency: event.target.value }))} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" placeholder="PKR" />
-            </label>
-            <label className="space-y-2 text-sm font-medium md:col-span-2">
-              <span>Images, one per line</span>
-              <textarea value={form.images} onChange={(event) => setForm((current) => ({ ...current, images: event.target.value }))} rows={4} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" placeholder="Additional gallery image URLs" />
-            </label>
-            <label className="space-y-2 text-sm font-medium md:col-span-2">
-              <span>Main description</span>
-              <textarea value={form.main_description} onChange={(event) => setForm((current) => ({ ...current, main_description: event.target.value }))} rows={4} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" placeholder="Product copy shown on the storefront" />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>Material</span>
-              <input value={form.material} onChange={(event) => setForm((current) => ({ ...current, material: event.target.value }))} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>Sizing</span>
-              <input value={form.sizing} onChange={(event) => setForm((current) => ({ ...current, sizing: event.target.value }))} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>Weight</span>
-              <input value={form.weight} onChange={(event) => setForm((current) => ({ ...current, weight: event.target.value }))} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>Item number</span>
-              <input value={form.item_number} onChange={(event) => setForm((current) => ({ ...current, item_number: event.target.value }))} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" />
-            </label>
-            <label className="space-y-2 text-sm font-medium">
-              <span>Status</span>
-              <select value={form.status} onChange={(event) => setForm((current) => ({ ...current, status: event.target.value as ProductStatus }))} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3">
-                {productStatuses.map((status) => (
-                  <option key={status} value={status}>{statusLabel[status]}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+      <dialog ref={drawer} aria-labelledby="drawer-title" onClose={() => setDrawerOpen(false)} onClick={(event) => { if (event.target === drawer.current) setDrawerOpen(false); }} className="m-0 ml-auto h-full max-h-none w-full max-w-[40rem] rounded-none bg-white p-0 text-forest backdrop:bg-forest/60">
+        {drawerOpen && (
+          <div className="flex h-full flex-col">
+            <div className="flex items-start justify-between gap-4 px-6 pt-5">
               <div>
-                <h3 className="text-lg font-semibold text-[#2f241f]">Variants</h3>
-                <p className="text-sm text-[#6f625a]">Each variant matches the backend contract and exposes stock editing inputs.</p>
+                <p className="text-sm text-ink-soft">{selectedProduct ? (selectedProduct.status === 'active' ? 'Live on the storefront' : statusLabel[selectedProduct.status]) : 'New product'}</p>
+                <h2 id="drawer-title" className="text-2xl">{selectedProduct ? selectedProduct.name : 'New product'}</h2>
               </div>
-              <Button type="button" variant="outline" className="rounded-full border-[#d8c8b4] bg-transparent px-4" onClick={addVariant}>
-                <Plus className="h-4 w-4" />
-                Add variant
-              </Button>
+              <button type="button" onClick={() => setDrawerOpen(false)} aria-label="Close editor" className="flex h-10 w-10 items-center justify-center rounded-lg bg-mist hover:bg-line"><X className="h-4 w-4" aria-hidden="true" /></button>
             </div>
-
-            <div className="space-y-4">
-              {form.variants.map((variant, index) => (
-                <section key={variant.uiId} className="rounded-[1.5rem] border border-[#e7dac8] bg-[#fbf7f0] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-semibold text-[#2f241f]">Variant {index + 1}</p>
-                    <Button type="button" variant="outline" className="rounded-full border-[#d8c8b4] bg-transparent px-3" onClick={() => removeVariant(variant.uiId)} disabled={form.variants.length === 1}>
-                      <Trash2 className="h-4 w-4" />
-                      Remove
-                    </Button>
-                  </div>
-
-                  <div className="mt-4 grid gap-3 md:grid-cols-2">
-                    <label className="space-y-2 text-sm">
-                      <span>Name</span>
-                      <input value={variant.name} onChange={(event) => updateVariant(variant.uiId, 'name', event.target.value)} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" placeholder="Burgundy" />
-                    </label>
-                    <label className="space-y-2 text-sm">
-                      <span>Color</span>
-                      <input value={variant.color} onChange={(event) => updateVariant(variant.uiId, 'color', event.target.value)} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" placeholder="Burgundy" />
-                    </label>
-                    <label className="space-y-2 text-sm">
-                      <span>Size</span>
-                      <input value={variant.size} onChange={(event) => updateVariant(variant.uiId, 'size', event.target.value)} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" placeholder="Free Size" />
-                    </label>
-                    <label className="space-y-2 text-sm">
-                      <span>Image URL</span>
-                      <input value={variant.image_url} onChange={(event) => updateVariant(variant.uiId, 'image_url', event.target.value)} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" placeholder="https://…" />
-                    </label>
-                    <label className="space-y-2 text-sm">
-                      <span>Price</span>
-                      <input type="number" min={0} value={variant.price} onChange={(event) => updateVariant(variant.uiId, 'price', event.target.value)} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" />
-                    </label>
-                    <label className="space-y-2 text-sm">
-                      <span>Currency</span>
-                      <input value={variant.currency} onChange={(event) => updateVariant(variant.uiId, 'currency', event.target.value)} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" />
-                    </label>
-                    <label className="space-y-2 text-sm">
-                      <span>Stock</span>
-                      <input type="number" min={0} value={variant.stock} onChange={(event) => updateVariant(variant.uiId, 'stock', event.target.value)} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" />
-                    </label>
-                    <label className="space-y-2 text-sm">
-                      <span>Stock status</span>
-                      <input value={variant.stock_status} onChange={(event) => updateVariant(variant.uiId, 'stock_status', event.target.value)} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" placeholder="In stock" />
-                    </label>
-                    <label className="space-y-2 text-sm md:col-span-2">
-                      <span>Description</span>
-                      <textarea value={variant.description} onChange={(event) => updateVariant(variant.uiId, 'description', event.target.value)} rows={3} className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3" />
-                    </label>
-                  </div>
-                </section>
+            <div role="tablist" aria-label="Product sections" className="mt-4 flex gap-6 border-b border-line px-6">
+              {tabs.map(([key, label]) => (
+                <button key={key} id={`tab-${key}`} type="button" role="tab" aria-selected={tab === key} aria-controls={`panel-${key}`} onClick={() => setTab(key)} className={`min-h-12 border-b-2 text-sm font-bold ${tab === key ? 'border-forest' : 'border-transparent text-ink-soft hover:text-forest'}`}>{label}</button>
               ))}
             </div>
-          </div>
 
-          {error ? (
-            <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-              {error}
-            </p>
-          ) : null}
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
+              <ActionErrorBanner message={actionError} />
+              {tab === 'details' && (
+                <div role="tabpanel" id="panel-details" aria-labelledby="tab-details" className="grid gap-4 sm:grid-cols-2">
+                  <label className="space-y-1.5 text-sm font-bold"><span>Product name</span><input value={form.name} onChange={(event) => set('name', event.target.value)} className={field} /></label>
+                  <label className="space-y-1.5 text-sm font-bold"><span>Slug</span><input value={form.slug} onChange={(event) => set('slug', event.target.value)} className={field} placeholder="classic-pashmina" /></label>
+                  <label className="space-y-1.5 text-sm font-bold"><span>Category</span><select value={form.category} onChange={(event) => set('category', event.target.value as ProductCategory)} className={field}>{PRODUCT_CATEGORIES.map((category) => <option key={category} value={category}>{CATEGORY_LABELS[category]}</option>)}</select></label>
+                  <label className="space-y-1.5 text-sm font-bold"><span>Status</span><select value={form.status} onChange={(event) => set('status', event.target.value as ProductStatus)} className={field}>{productStatuses.map((status) => <option key={status} value={status}>{statusLabel[status]}</option>)}</select></label>
+                  <label className="space-y-1.5 text-sm font-bold"><span>Base price</span><input type="number" min={0} value={form.price} onChange={(event) => set('price', event.target.value)} className={field} placeholder="Optional, taken from the colours" /></label>
+                  <label className="space-y-1.5 text-sm font-bold"><span>Currency</span><input value={form.currency} onChange={(event) => set('currency', event.target.value)} className={field} placeholder="PKR" /></label>
+                  <label className="space-y-1.5 text-sm font-bold"><span>Material</span><input value={form.material} onChange={(event) => set('material', event.target.value)} className={field} /></label>
+                  <label className="space-y-1.5 text-sm font-bold"><span>Sizing</span><input value={form.sizing} onChange={(event) => set('sizing', event.target.value)} className={field} /></label>
+                  <label className="space-y-1.5 text-sm font-bold"><span>Weight</span><input value={form.weight} onChange={(event) => set('weight', event.target.value)} className={field} /></label>
+                  <label className="space-y-1.5 text-sm font-bold"><span>Item number</span><input value={form.item_number} onChange={(event) => set('item_number', event.target.value)} className={field} /></label>
+                  <label className="space-y-1.5 text-sm font-bold sm:col-span-2"><span>Main description</span><textarea value={form.main_description} onChange={(event) => set('main_description', event.target.value)} rows={5} className={area} /></label>
+                </div>
+              )}
 
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Button type="button" className="rounded-full bg-[#2f241f] px-6" onClick={saveProduct} disabled={saving}>
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-              {selectedKey === 'new' ? 'Create product' : 'Save product'}
-            </Button>
-            {selectedProduct ? (
-              <>
-                {selectedProduct.status !== 'active' ? (
-                  <Button type="button" variant="outline" className="rounded-full border-[#d8c8b4] bg-transparent px-4" onClick={() => updateStatus(selectedProduct, 'active')}>
-                    <Check className="h-4 w-4" />
-                    Publish
-                  </Button>
-                ) : (
-                  <Button type="button" variant="outline" className="rounded-full border-[#d8c8b4] bg-transparent px-4" onClick={() => updateStatus(selectedProduct, 'draft')}>
-                    <Sparkles className="h-4 w-4" />
-                    Unpublish
-                  </Button>
-                )}
-                <Button type="button" variant="destructive" className="rounded-full px-4" onClick={() => updateStatus(selectedProduct, 'archived')}>
-                  <Archive className="h-4 w-4" />
-                  Archive
-                </Button>
-              </>
-            ) : null}
+              {tab === 'variants' && (
+                <div role="tabpanel" id="panel-variants" aria-labelledby="tab-variants" className="space-y-4">
+                  {form.variants.map((variant, index) => (
+                    <section key={variant.uiId} aria-label={`Colour ${index + 1}`} className="rounded-xl border border-line p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-bold">Colour {index + 1}</h3>
+                        <button type="button" onClick={() => removeVariant(variant.uiId)} disabled={form.variants.length === 1} className={`${quiet} disabled:opacity-40`}><Trash2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Remove</button>
+                      </div>
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        <label className="space-y-1.5 text-sm font-bold"><span>Name</span><input value={variant.name} onChange={(event) => updateVariant(variant.uiId, 'name', event.target.value)} className={field} /></label>
+                        <label className="space-y-1.5 text-sm font-bold"><span>Color</span><input value={variant.color} onChange={(event) => updateVariant(variant.uiId, 'color', event.target.value)} className={field} /></label>
+                        <label className="space-y-1.5 text-sm font-bold"><span>Size</span><input value={variant.size} onChange={(event) => updateVariant(variant.uiId, 'size', event.target.value)} className={field} placeholder="Free Size" /></label>
+                        <label className="space-y-1.5 text-sm font-bold"><span>Price</span><input type="number" min={0} value={variant.price} onChange={(event) => updateVariant(variant.uiId, 'price', event.target.value)} className={field} /></label>
+                        <label className="space-y-1.5 text-sm font-bold"><span>Currency</span><input value={variant.currency} onChange={(event) => updateVariant(variant.uiId, 'currency', event.target.value)} className={field} /></label>
+                        <label className="space-y-1.5 text-sm font-bold"><span>Stock</span><input type="number" min={0} value={variant.stock} onChange={(event) => updateVariant(variant.uiId, 'stock', event.target.value)} className={field} /></label>
+                        <label className="space-y-1.5 text-sm font-bold"><span>Stock status</span><input value={variant.stock_status} onChange={(event) => updateVariant(variant.uiId, 'stock_status', event.target.value)} className={field} /></label>
+                        <div className="space-y-1.5 text-sm font-bold"><span>Variant image</span><ImageUploader label="Variant image" values={variant.image_url ? [variant.image_url] : []} onChange={(urls) => updateVariant(variant.uiId, 'image_url', urls[0] ?? '')} /></div>
+                        <label className="space-y-1.5 text-sm font-bold sm:col-span-2"><span>Description</span><textarea value={variant.description} onChange={(event) => updateVariant(variant.uiId, 'description', event.target.value)} rows={2} className={area} /></label>
+                      </div>
+                    </section>
+                  ))}
+                  <button type="button" onClick={addVariant} className={`${quiet} h-11`}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />Add colour</button>
+                </div>
+              )}
+
+              {tab === 'photos' && (
+                <div role="tabpanel" id="panel-photos" aria-labelledby="tab-photos"><PhotoManager photos={photos} onChange={setPhotos} /></div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 border-t border-line px-6 py-4">
+              {selectedProduct && selectedProduct.status !== 'archived' ? <button type="button" onClick={() => { void updateStatus(selectedProduct, 'archived'); setDrawerOpen(false); }} className="min-h-11 px-2 text-sm font-bold text-ruby hover:underline">Archive product</button> : null}
+              <button type="button" onClick={() => setDrawerOpen(false)} className="ml-auto min-h-11 rounded-lg border border-line px-5 text-sm font-bold hover:bg-mist">Cancel</button>
+              <button type="button" onClick={saveProduct} disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-gold px-5 text-sm font-bold text-forest hover:brightness-95 disabled:opacity-60">
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                {selectedKey === 'new' ? 'Create product' : 'Save changes'}
+              </button>
+            </div>
           </div>
-        </div>
-      </section>
+        )}
+      </dialog>
     </main>
   );
 }

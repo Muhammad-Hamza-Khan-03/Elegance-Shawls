@@ -24,9 +24,9 @@ test('a11y: admin dashboard and products after sign-in', async ({ page }) => {
   await page.getByLabel('Email').fill('owner@example.test');
   await page.getByLabel('Password').fill('test-owner-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Admin shell overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Store overview' })).toBeVisible();
   await scan(page, 'admin-dashboard');
   await page.getByRole('link', { name: 'Products', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Product management workspace' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Products', level: 1 })).toBeVisible();
   await scan(page, 'admin-products');
 });
