@@ -113,6 +113,21 @@ http.createServer((request, response) => {
   if (request.url?.startsWith('/v1/admin/enquiries') && request.headers['x-admin-session'] === SESSION) {
     return response.end(JSON.stringify(request.url.toUpperCase().includes('REFERENCE=ES-NOPE22') ? [] : [enquiry]));
   }
+  // Photo upload fake: answers with a public URL, or "storage almost full" for a file named full.png. Reads the raw bytes so a
+  // proxy that mangles binary bodies would be noticed (the PNG signature must survive).
+  if (request.method === 'POST' && request.url === '/v1/admin/uploads/images') {
+    if (request.headers['x-admin-session'] !== SESSION) { response.statusCode = 401; return response.end(JSON.stringify({ detail: 'Invalid administrative credentials' })); }
+    const chunks = [];
+    request.on('data', (chunk) => chunks.push(chunk));
+    return request.on('end', () => {
+      const body = Buffer.concat(chunks);
+      const name = /filename="([^"]+)"/.exec(body.toString('latin1'))?.[1] ?? 'photo.png';
+      if (name === 'full.png') { response.statusCode = 507; return response.end(JSON.stringify({ detail: 'Image storage is 90% full (uploads stop at 90%).' })); }
+      if (!body.includes(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) { response.statusCode = 422; return response.end(JSON.stringify({ detail: 'That file is not a PNG or JPEG image.' })); }
+      response.statusCode = 201;
+      response.end(JSON.stringify({ url: `https://placehold.co/600x800/png?text=${encodeURIComponent(name)}`, key: `products/${name}`, content_type: 'image/png', width: 1, height: 1, bytes: body.length }));
+    });
+  }
   if (request.url?.startsWith('/v1/admin/auth/') || request.url?.startsWith('/products/admin')) {
     if (request.headers['x-admin-session'] !== SESSION) {
       response.statusCode = 401;

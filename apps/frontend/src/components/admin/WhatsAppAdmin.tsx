@@ -152,14 +152,36 @@ export const WhatsAppAdmin = () => {
   useEffect(() => { const timer = window.setTimeout(() => void refresh(), 0); return () => window.clearTimeout(timer); }, [refresh]);
 
   return (
-    <main id="main-content" className="space-y-8">
-      <section className="rounded-[2rem] border border-[#dfe3df] bg-white p-8 shadow-sm">
-        <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#1f6b4a]">WhatsApp</p>
-        <h1 className="font-heading mt-3 text-4xl font-semibold tracking-tight">WhatsApp automation</h1>
-        {disabled && <p data-testid="whatsapp-disabled" className="mt-4 max-w-3xl leading-7 text-[#52645f]">{DISABLED_NOTICE} To turn it on, set <code>WHATSAPP_BRIDGE_ENABLED=true</code> on the server and restart the WhatsApp services.</p>}
+    <main id="main-content" className="space-y-6">
+      <div>
+        <h1 className="text-3xl">WhatsApp</h1>
+        <p className="mt-1 text-ink-soft">How customers reach you, and whether replies are automated.</p>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <section aria-label="Link mode" className="on-dark rounded-2xl bg-forest p-6 text-white">
+          <div className="flex items-center justify-between gap-3"><h2 className="text-xl">Link mode</h2><span className="rounded-full bg-gold px-3 py-1 text-xs font-bold text-forest">Current</span></div>
+          <p className="mt-3 leading-7 text-white/85">Customers tap Order on WhatsApp and the chat opens with their order filled in. Staff reply by hand.</p>
+        </section>
+        <section aria-label="Automated replies" className="rounded-2xl border border-line bg-white p-6">
+          <div className="flex items-center justify-between gap-3"><h2 className="text-xl">Automated replies</h2><span className="rounded-full bg-mist px-3 py-1 text-xs font-bold text-ink-soft">{disabled ? 'Off on the server' : status ? (STATE_LABEL[status.state] ?? status.state) : 'Checking…'}</span></div>
+          <p className="mt-3 leading-7 text-ink-soft">The shop phone is linked here, enquiries are matched to chats, and common questions get an instant reply.</p>
+        </section>
+      </div>
+      {disabled && (
+        <section className="rounded-2xl border border-line bg-white p-6">
+          <h2 className="text-xl">Turning on automated replies</h2>
+          <p data-testid="whatsapp-disabled" className="mt-3 max-w-3xl leading-7 text-ink-soft">{DISABLED_NOTICE}</p>
+          <ol className="mt-4 list-decimal space-y-2 pl-5 leading-7">
+            <li>On the server, set <code className="rounded bg-mist px-1.5 py-0.5 font-mono text-sm">WHATSAPP_BRIDGE_ENABLED=true</code>.</li>
+            <li>Restart the WhatsApp services.</li>
+            <li>Come back here and link the shop&apos;s phone by scanning a code.</li>
+          </ol>
+        </section>
+      )}
+      <section className={status || error ? 'rounded-2xl border border-line bg-white p-6' : 'hidden'}>
         {error && <p role="alert" className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         {status && (
-          <div className="mt-6" data-testid="status-card">
+          <div data-testid="status-card">
             <p className="text-lg font-semibold">
               {STATE_LABEL[status.state] ?? status.state}{status.state === 'connected' && status.number ? ` as +${status.number}` : ''}
             </p>
@@ -170,7 +192,7 @@ export const WhatsAppAdmin = () => {
             </p>
             {status.alerts && status.alerts.length > 0 && (
               <ul data-testid="whatsapp-alerts" className="mt-4 space-y-2">
-                {status.alerts.map((alert) => <li key={alert} className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{alert}</li>)}
+                {status.alerts.map((alert) => <li key={alert} className="rounded-lg border border-gold/60 bg-gold-soft p-3 text-sm text-[#5a3a05]">{alert}</li>)}
               </ul>
             )}
             {typeof status.linked_by_reference === 'number' && (

@@ -3,6 +3,7 @@ import { GET as listProducts, POST as createProduct } from '@/app/api/admin/prod
 import { GET as getProduct, PUT as updateProduct, DELETE as archiveProduct } from '@/app/api/admin/products/[productId]/route';
 import { PATCH as updateStatus } from '@/app/api/admin/products/[productId]/status/route';
 import { PATCH as updateStock } from '@/app/api/admin/products/[productId]/stock/route';
+import { POST as uploadImage } from '@/app/api/admin/uploads/images/route';
 import { ADMIN_SESSION_COOKIE } from './admin-session';
 
 const TOKEN = `es1.${'a'.repeat(43)}`;
@@ -17,6 +18,7 @@ const routes = [
   { name: 'archive', method: 'DELETE', path: `/api/admin/products/${productId}`, backendPath: `/products/admin/${productId}`, handler: archiveProduct },
   { name: 'status', method: 'PATCH', path: `/api/admin/products/${productId}/status`, backendPath: `/products/admin/${productId}/status`, handler: updateStatus },
   { name: 'stock', method: 'PATCH', path: `/api/admin/products/${productId}/stock`, backendPath: `/products/admin/${productId}/stock`, handler: updateStock },
+  { name: 'upload', method: 'POST', path: '/api/admin/uploads/images', backendPath: '/v1/admin/uploads/images', handler: uploadImage },
 ] as const;
 
 const makeRequest = (route: (typeof routes)[number], cookie?: string, requestOrigin?: string) =>
@@ -127,5 +129,21 @@ describe('admin API proxy authorization', () => {
     expect(sent.get('cookie')).toBeNull();
     expect(response.headers.get('set-cookie')).toBeNull();
     expect(await response.text()).not.toContain(TOKEN);
+  });
+
+  it('forwards an uploaded image byte for byte, with its multipart boundary', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ url: 'https://cdn.example.invalid/products/a.png' }), { status: 201, headers: { 'content-type': 'application/json' } }));
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0xd8, 0xfe, 0x80, 0x00, 0xc3, 0x28]);   // not valid UTF-8: text decoding would corrupt it
+    const form = new FormData();
+    form.append('file', new Blob([bytes], { type: 'image/png' }), 'a.png');
+    const request = new Request(`${origin}/api/admin/uploads/images`, { method: 'POST', headers: { origin, cookie: `${ADMIN_SESSION_COOKIE}=${TOKEN}` }, body: form });
+
+    const response = await uploadImage(request);
+
+    expect(response.status).toBe(201);
+    const [, init] = fetchMock.mock.calls[0];
+    expect(String((init.headers as Headers).get('content-type'))).toMatch(/^multipart\/form-data; boundary=/);
+    const sent = Buffer.from(init.body as ArrayBuffer);
+    expect(sent.includes(Buffer.from(bytes))).toBe(true);
   });
 });

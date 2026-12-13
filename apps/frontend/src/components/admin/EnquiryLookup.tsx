@@ -85,29 +85,33 @@ export const EnquiryLookup = () => {
   };
 
   return (
-    <main id="main-content" className="space-y-8">
-      <section className="rounded-[2rem] border border-[#dfe3df] bg-white p-8 shadow-sm">
-        <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#1f6b4a]">Enquiries</p>
-        <h1 className="font-heading mt-3 text-4xl font-semibold tracking-tight">WhatsApp enquiry references</h1>
-        <p className="mt-4 max-w-3xl leading-7 text-[#52645f]">
-          A reference is issued when a customer opens WhatsApp from the cart. It records the cart as it was validated; it is not an order, a reservation or a confirmation.
+    <main id="main-content" className="space-y-6">
+      <div>
+        <h1 className="text-3xl">Enquiries</h1>
+        <p className="mt-1 max-w-3xl leading-7 text-ink-soft">
+          A reference is issued when a customer opens WhatsApp from the cart. It records the cart as it was checked; it is not an order, a reservation or a payment.
         </p>
-        <form onSubmit={submit} className="mt-6 flex flex-wrap gap-3">
+      </div>
+      <section aria-label="Look up a reference" className="on-dark max-w-xl rounded-2xl bg-forest p-6 text-white">
+        <h2 className="text-lg">Look up a reference</h2>
+        <p className="mt-1 text-sm text-white/85">Paste the code from the customer&apos;s WhatsApp message.</p>
+        <form onSubmit={submit} className="mt-4 flex flex-wrap gap-3">
           <label className="sr-only" htmlFor="enquiry-reference">Enquiry reference</label>
           <input id="enquiry-reference" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="ES-7F3K9Q" maxLength={20}
-            className="w-56 rounded-full border border-[#6f847d] bg-[#f6f7f5] px-4 py-2 uppercase" />
-          <Button type="submit" className="rounded-full bg-[#0b2b26] px-6 text-white">Look up</Button>
-          {reference && <Button type="button" variant="outline" className="rounded-full" onClick={() => { setReference(''); void load(''); }}>Show latest</Button>}
+            className="h-12 min-w-0 flex-1 rounded-lg border-0 bg-[#fff6e0] px-4 font-bold uppercase text-forest placeholder:font-normal placeholder:text-ink-soft" />
+          <Button type="submit" className="h-12 rounded-lg bg-gold px-6 font-bold text-forest hover:bg-gold hover:brightness-95">Look up</Button>
+          {reference && <Button type="button" variant="outline" className="h-12 rounded-lg border-white/40 text-white hover:bg-white/10 hover:text-white" onClick={() => { setReference(''); void load(''); }}>Show latest</Button>}
         </form>
+        <p className="mt-3 text-xs text-white/70">References look like ES- followed by 6 letters and numbers.</p>
       </section>
 
-      {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
+      {error && <p role="alert" className="rounded-xl border border-ruby/40 bg-white p-4 text-sm font-medium text-ruby">{error}</p>}
       {enquiries?.length === 0 && <p className="text-[#52645f]">No enquiry found.</p>}
       <ul className="space-y-4">
         {enquiries?.map((enquiry) => (
-          <li key={enquiry.reference} className="rounded-[1.75rem] border border-[#dfe3df] bg-[#f6f7f5] p-6">
+          <li key={enquiry.reference} className="rounded-2xl border border-line bg-white p-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-mono text-xl font-semibold">{enquiry.reference}{enquiry.status && enquiry.status !== 'handed_off' ? <span className="ml-3 rounded-full bg-[#e1ecdd] px-3 py-1 font-sans text-xs font-medium uppercase tracking-wide">{enquiry.status}</span> : null}</h2>
+              <h2 className="text-xl font-bold">{enquiry.reference}{enquiry.status && enquiry.status !== 'handed_off' ? <span className="ml-3 rounded-full bg-[#e1ecdd] px-3 py-1 font-sans text-xs font-medium uppercase tracking-wide">{enquiry.status}</span> : null}</h2>
               <p className="text-sm text-[#52645f]">{new Date(enquiry.created_at).toLocaleString()}</p>
             </div>
             <ul className="mt-3 space-y-1 text-sm">

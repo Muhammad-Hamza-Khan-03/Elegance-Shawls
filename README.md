@@ -201,6 +201,8 @@ Backend environment variables:
 | `ALLOWED_ORIGINS` | Comma-separated allowed storefront origins | `http://localhost:3000` |
 | `ADMIN_API_KEY` | **Legacy** shared key (`X-Admin-Key`); ignored unless `ADMIN_LEGACY_KEY_EXPIRES_AT` is a future instant. Leave empty once admin accounts exist | empty |
 | `ADMIN_LEGACY_KEY_EXPIRES_AT` | ISO 8601 instant with offset after which the legacy key stops working (no redeploy needed) | `2026-12-31T00:00:00+00:00` |
+| `UPLOAD_S3_ENDPOINT`, `UPLOAD_S3_BUCKET`, `UPLOAD_S3_ACCESS_KEY_ID`, `UPLOAD_S3_SECRET_ACCESS_KEY`, `UPLOAD_PUBLIC_BASE_URL` | Admin photo uploads to an S3-compatible bucket such as Cloudflare R2. Unset = the admin photo uploader answers 503 (see OPERATIONS.md) | empty |
+| `UPLOAD_STORAGE_LIMIT_BYTES`, `UPLOAD_BLOCK_AT_PERCENT`, `UPLOAD_MAX_BYTES` | New uploads stop once the bucket holds this share of the free allowance (10 GB, 90%); largest single image (4 MB) | `10000000000`, `90`, `4000000` |
 | `ADMIN_SESSION_TTL_SECONDS`, `ADMIN_LOGIN_MAX_FAILURES`, `ADMIN_LOGIN_LOCKOUT_SECONDS` | Admin session lifetime (8h), failed sign-ins before lockout (5) and lockout length (15 min) | `28800`, `5`, `900` |
 | `ENVIRONMENT` | Runtime environment label | `development` |
 | `PUBLIC_RATE_LIMIT_PER_MINUTE` | Public route request limit | `120` |
