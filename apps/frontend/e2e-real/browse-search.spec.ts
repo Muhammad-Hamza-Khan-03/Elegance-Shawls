@@ -17,11 +17,12 @@ const search = async (request: import('@playwright/test').APIRequestContext, q: 
 
 test('storefront lists catalogue rows from PostgreSQL and hides drafts', async ({ page }) => {
   await page.goto('/products');
-  await expect(page.getByRole('heading', { name: 'Shop the collection' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All products' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Brown Pashmina Stole/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Ivory Merino Shawl/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Draft Green Shawl/ })).toHaveCount(0);
   await page.getByLabel('Search').fill('pashmina');
+  await page.getByLabel('Search').press('Enter');   // the header search applies on submit
   await expect(page.getByRole('link', { name: /Brown Pashmina Stole/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Ivory Merino Shawl/ })).toBeHidden();
 });
