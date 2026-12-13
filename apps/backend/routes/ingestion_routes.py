@@ -61,7 +61,7 @@ def _review_error(exc: Exception, action: str) -> HTTPException:
 # ---- source & jobs --------------------------------------------------------
 
 @router.get("/source", response_model=SourceInfo)
-async def get_source():
+async def get_default_source():
     s = configured_sources()[0]
     return SourceInfo(source_id=s.id, name=s.name, domain=s.policy.domain, authorized=s.policy.authorized)
 
