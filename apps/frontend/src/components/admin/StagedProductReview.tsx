@@ -52,9 +52,9 @@ const categoryLabel = (key: string) =>
   (CATEGORY_LABELS as Record<string, string>)[key] ?? key.charAt(0).toUpperCase() + key.slice(1);
 
 const Fact = ({ label, children, muted = false }: { label: string; children: ReactNode; muted?: boolean }) => (
-  <div className="rounded-2xl border border-[#efe4d3] bg-[#fdfaf5] px-4 py-3">
-    <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9a6b3f]">{label}</dt>
-    <dd className={`mt-1 text-sm ${muted ? 'text-[#8a7b70]' : 'font-medium text-[#2f241f]'}`}>{children}</dd>
+  <div className="rounded-2xl border border-[#f1f2ef] bg-[#f6f7f5] px-4 py-3">
+    <dt className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1f6b4a]">{label}</dt>
+    <dd className={`mt-1 text-sm ${muted ? 'text-[#6f7f7a]' : 'font-medium text-[#0b2b26]'}`}>{children}</dd>
   </div>
 );
 
@@ -94,24 +94,24 @@ export const EnrichmentView = ({ stagedStatus, data, busy, error, notice, onRequ
       ]
     : [];
   return (
-    <section aria-label="Enrichment suggestions" className="mx-6 mb-4 rounded-2xl border border-dashed border-[#c9a577] bg-[#fffdf9] p-4 text-sm" data-testid="enrichment">
+    <section aria-label="Enrichment suggestions" className="mx-6 mb-4 rounded-2xl border border-dashed border-[#6f847d] bg-[#f6f7f5] p-4 text-sm" data-testid="enrichment">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9a6b3f]">Enrichment suggestions</h4>
+        <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1f6b4a]">Enrichment suggestions</h4>
         <p className="rounded-full bg-amber-100 px-3 py-0.5 text-xs font-semibold text-amber-900">Advisory suggestion — not catalogue truth</p>
       </div>
-      <p className="mt-1 text-xs text-[#6f625a]">Nothing here changes the product. Use the review fields to set real values.</p>
+      <p className="mt-1 text-xs text-[#52645f]">Nothing here changes the product. Use the review fields to set real values.</p>
 
       {error ? <p role="alert" className="mt-3 rounded-xl bg-red-50 p-2 text-red-800">{error}</p> : null}
       {notice ? <p role="status" className="mt-3 rounded-xl bg-green-50 p-2 text-green-800">{notice}</p> : null}
-      {data === undefined && !error ? <p role="status" className="mt-3 text-[#6f625a]">Loading suggestions…</p> : null}
-      {data === null ? <p className="mt-3 text-[#6f625a]" data-testid="enrichment-empty">No suggestions have been requested for this product yet.</p> : null}
+      {data === undefined && !error ? <p role="status" className="mt-3 text-[#52645f]">Loading suggestions…</p> : null}
+      {data === null ? <p className="mt-3 text-[#52645f]" data-testid="enrichment-empty">No suggestions have been requested for this product yet.</p> : null}
 
       {data ? (
         <div className="mt-3 space-y-3">
           <p>
             <span className="sr-only">Run status: </span>
-            <span className="rounded-full border border-[#e2d2bb] bg-white px-3 py-0.5 text-xs font-bold uppercase tracking-wide" data-testid="enrichment-status">{data.status}</span>
-            {isActiveEnrichment(data) ? <span role="status" className="ml-2 text-[#6f625a]">Run in progress — refresh to see the result.</span> : null}
+            <span className="rounded-full border border-[#dfe3df] bg-white px-3 py-0.5 text-xs font-bold uppercase tracking-wide" data-testid="enrichment-status">{data.status}</span>
+            {isActiveEnrichment(data) ? <span role="status" className="ml-2 text-[#52645f]">Run in progress — refresh to see the result.</span> : null}
           </p>
           {data.status === 'failed' ? (
             <p role="alert" className="rounded-xl bg-red-50 p-2 text-red-800">
@@ -127,16 +127,16 @@ export const EnrichmentView = ({ stagedStatus, data, busy, error, notice, onRequ
           {data.suggestions && Object.keys(data.suggestions).length > 0 ? (
             <ul className="grid gap-2 md:grid-cols-2" aria-label="Suggested fields">
               {Object.entries(data.suggestions).map(([name, s]) => (
-                <li key={name} className="min-w-0 rounded-xl border border-[#efe4d3] bg-white px-3 py-2" data-testid="enrichment-field">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9a6b3f]">{FIELD_LABELS[name] ?? name}</p>
-                  <p className="break-words font-medium text-[#2f241f]">{s.value ?? <span className="text-[#8a7b70]">No suggestion</span>}</p>
-                  {s.reason ? <p className="break-words text-xs text-[#6f625a]">Reason: {s.reason}</p> : null}
-                  <p className="text-xs text-[#8a7b70]">Source: {s.source}</p>
+                <li key={name} className="min-w-0 rounded-xl border border-[#f1f2ef] bg-white px-3 py-2" data-testid="enrichment-field">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1f6b4a]">{FIELD_LABELS[name] ?? name}</p>
+                  <p className="break-words font-medium text-[#0b2b26]">{s.value ?? <span className="text-[#6f7f7a]">No suggestion</span>}</p>
+                  {s.reason ? <p className="break-words text-xs text-[#52645f]">Reason: {s.reason}</p> : null}
+                  <p className="text-xs text-[#6f7f7a]">Source: {s.source}</p>
                 </li>
               ))}
             </ul>
           ) : null}
-          <dl className="grid gap-x-4 gap-y-1 text-xs text-[#6f625a] sm:grid-cols-2">
+          <dl className="grid gap-x-4 gap-y-1 text-xs text-[#52645f] sm:grid-cols-2">
             {meta.map(([label, value]) => (
               <div key={label} className="flex min-w-0 gap-1"><dt className="shrink-0 font-semibold">{label}:</dt><dd className="break-all">{value}</dd></div>
             ))}
@@ -156,7 +156,7 @@ export const EnrichmentView = ({ stagedStatus, data, busy, error, notice, onRequ
         <Button type="button" variant="outline" disabled={busy} onClick={onRefresh}><RefreshCcw className="h-4 w-4" /> Reload suggestions</Button>
       </div>
       {stagedStatus === 'rejected' || stagedStatus === 'archived' ? (
-        <p className="mt-2 text-xs text-[#6f625a]">Suggestions cannot be requested for {statusLabel(stagedStatus)} products.</p>
+        <p className="mt-2 text-xs text-[#52645f]">Suggestions cannot be requested for {statusLabel(stagedStatus)} products.</p>
       ) : null}
     </section>
   );
@@ -247,22 +247,22 @@ export const StagedProductCard = ({ item, busy = false, onAction, suggest = fetc
   const field = (value?: string | null) => (value ? value : <span aria-label="not provided">Not provided</span>);
 
   return (
-    <article className="overflow-hidden rounded-3xl border border-[#e7dac8] bg-white shadow-sm" data-testid="staged-product">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[#efe4d3] bg-[#fbf7f1] px-6 py-5">
+    <article className="overflow-hidden rounded-3xl border border-[#dfe3df] bg-white shadow-sm" data-testid="staged-product">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[#f1f2ef] bg-[#f6f7f5] px-6 py-5">
         <div className="min-w-0 space-y-2">
-          <span className="inline-block rounded-full bg-[#2f241f] px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white">
+          <span className="inline-block rounded-full bg-[#0b2b26] px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white">
             {categoryLabel(item.product.category)}
           </span>
-          <h3 className="font-heading text-2xl font-semibold leading-tight text-[#2f241f]">{item.product.name}</h3>
-          <p className="text-sm text-[#6f625a]">
+          <h3 className="font-heading text-2xl font-semibold leading-tight text-[#0b2b26]">{item.product.name}</h3>
+          <p className="text-sm text-[#52645f]">
             {item.source_name} ·{' '}
-            <a className="break-all underline decoration-[#c9a577] underline-offset-2 hover:text-[#2f241f]" href={item.source_url} target="_blank" rel="noreferrer noopener" title={item.source_url}>
+            <a className="break-all underline decoration-[#6f847d] underline-offset-2 hover:text-[#0b2b26]" href={item.source_url} target="_blank" rel="noreferrer noopener" title={item.source_url}>
               {sourceLabel(item.source_url)}
             </a>
             <span className="sr-only"> ({item.source_url})</span>
           </p>
         </div>
-        <span className="rounded-full border border-[#e2d2bb] bg-white px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#2f241f]" data-testid="staged-status">
+        <span className="rounded-full border border-[#dfe3df] bg-white px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#0b2b26]" data-testid="staged-status">
           {statusLabel(item.status)}
         </span>
       </header>
@@ -270,7 +270,7 @@ export const StagedProductCard = ({ item, busy = false, onAction, suggest = fetc
       <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
         <div className="space-y-3">
           {current ? (
-            <div className="overflow-hidden rounded-2xl border border-[#efe4d3] bg-[#f6efe4]">
+            <div className="overflow-hidden rounded-2xl border border-[#f1f2ef] bg-[#f1f2ef]">
               {/* Remote, untrusted image: plain <img> so Next's optimizer never fetches it server-side. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={current} alt={`${item.product.name} — photo ${selected + 1} of ${images.length}`} referrerPolicy="no-referrer" className="aspect-[4/5] w-full object-cover" />
@@ -281,7 +281,7 @@ export const StagedProductCard = ({ item, busy = false, onAction, suggest = fetc
               {images.slice(0, 12).map((src, index) => (
                 <li key={src}>
                   <button type="button" onClick={() => setSelected(index)} aria-label={`Show photo ${index + 1}`} aria-current={index === selected}
-                    className={`block overflow-hidden rounded-xl border-2 ${index === selected ? 'border-[#2f241f]' : 'border-transparent opacity-80 hover:opacity-100'}`}>
+                    className={`block overflow-hidden rounded-xl border-2 ${index === selected ? 'border-[#0b2b26]' : 'border-transparent opacity-80 hover:opacity-100'}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-14 w-14 object-cover" />
                   </button>
@@ -318,13 +318,13 @@ export const StagedProductCard = ({ item, busy = false, onAction, suggest = fetc
 
           {description ? (
             <section aria-labelledby={`desc-${item._id}`}>
-              <h4 id={`desc-${item._id}`} className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9a6b3f]">Description</h4>
-              <div className={`relative rounded-2xl border border-[#efe4d3] bg-white px-5 py-4 ${longDescription && !expanded ? 'max-h-72 overflow-hidden' : ''}`}>
+              <h4 id={`desc-${item._id}`} className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1f6b4a]">Description</h4>
+              <div className={`relative rounded-2xl border border-[#f1f2ef] bg-white px-5 py-4 ${longDescription && !expanded ? 'max-h-72 overflow-hidden' : ''}`}>
                 <MarkdownText text={description} />
                 {longDescription && !expanded ? <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white to-transparent" /> : null}
               </div>
               {longDescription ? (
-                <button type="button" className="mt-2 text-sm font-semibold text-[#2f241f] underline underline-offset-2" aria-expanded={expanded} onClick={() => setExpanded((open) => !open)}>
+                <button type="button" className="mt-2 text-sm font-semibold text-[#0b2b26] underline underline-offset-2" aria-expanded={expanded} onClick={() => setExpanded((open) => !open)}>
                   {expanded ? 'Show less' : 'Read full description'}
                 </button>
               ) : null}
@@ -336,11 +336,11 @@ export const StagedProductCard = ({ item, busy = false, onAction, suggest = fetc
       {UUID.test(item._id) ? <EnrichmentPanel stagedId={item._id} stagedStatus={item.status} /> : null}
 
       {actions.includes('approve') && (suggestion || suggestError) ? (
-        <div className="mx-6 mb-4 rounded-2xl border border-[#d8c8b4] bg-[#faf5ee] p-4 text-sm" data-testid="pkr-suggestion">
+        <div className="mx-6 mb-4 rounded-2xl border border-[#6f847d] bg-[#f6f7f5] p-4 text-sm" data-testid="pkr-suggestion">
           {suggestion ? (
             <>
               <p className="font-semibold">{formatSuggestion(suggestion)}</p>
-              <p className="mt-1 text-[#6f625a]">{suggestion.note}</p>
+              <p className="mt-1 text-[#52645f]">{suggestion.note}</p>
               <Button type="button" variant="outline" className="mt-3" onClick={() => setPrice(String(suggestion.suggested_pkr))}>Use as starting price</Button>
             </>
           ) : <p role="alert" className="text-red-700">{suggestError}</p>}
@@ -348,16 +348,16 @@ export const StagedProductCard = ({ item, busy = false, onAction, suggest = fetc
       ) : null}
 
       {actions.length > 0 ? (
-        <footer className="flex flex-wrap items-end gap-x-8 gap-y-4 border-t border-[#efe4d3] bg-[#fbf7f1] px-6 py-5">
+        <footer className="flex flex-wrap items-end gap-x-8 gap-y-4 border-t border-[#f1f2ef] bg-[#f6f7f5] px-6 py-5">
           {actions.includes('approve') ? (
             <fieldset className="flex flex-wrap items-end gap-3" disabled={busy}>
               <legend className="sr-only">Approve</legend>
-              <label className="text-xs font-semibold uppercase tracking-wide text-[#6f625a]">Retail price (PKR)
-                <input className="mt-1 block w-36 rounded-xl border border-[#d8c8b4] bg-white px-3 py-2 text-sm normal-case tracking-normal text-[#2f241f]" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} />
+              <label className="text-xs font-semibold uppercase tracking-wide text-[#52645f]">Retail price (PKR)
+                <input className="mt-1 block w-36 rounded-xl border border-[#6f847d] bg-white px-3 py-2 text-sm normal-case tracking-normal text-[#0b2b26]" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} />
               </label>
               {canSuggest ? <Button type="button" variant="outline" onClick={() => void loadSuggestion()}>Suggest from source price</Button> : null}
-              <label className="text-xs font-semibold uppercase tracking-wide text-[#6f625a]">Stock
-                <input className="mt-1 block w-24 rounded-xl border border-[#d8c8b4] bg-white px-3 py-2 text-sm normal-case tracking-normal text-[#2f241f]" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value)} />
+              <label className="text-xs font-semibold uppercase tracking-wide text-[#52645f]">Stock
+                <input className="mt-1 block w-24 rounded-xl border border-[#6f847d] bg-white px-3 py-2 text-sm normal-case tracking-normal text-[#0b2b26]" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value)} />
               </label>
               <Button disabled={busy || !approveReady} onClick={() => fire('approve', { price: priceValue, stock: Number(stock) })}>
                 <Check className="h-4 w-4" /> Approve
@@ -366,8 +366,8 @@ export const StagedProductCard = ({ item, busy = false, onAction, suggest = fetc
           ) : null}
           {actions.includes('reject') ? (
             <fieldset className="flex flex-wrap items-end gap-3 sm:ml-auto" disabled={busy}>
-              <label className="text-xs font-semibold uppercase tracking-wide text-[#6f625a]">Rejection reason
-                <input className="mt-1 block w-60 rounded-xl border border-[#d8c8b4] bg-white px-3 py-2 text-sm normal-case tracking-normal text-[#2f241f]" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <label className="text-xs font-semibold uppercase tracking-wide text-[#52645f]">Rejection reason
+                <input className="mt-1 block w-60 rounded-xl border border-[#6f847d] bg-white px-3 py-2 text-sm normal-case tracking-normal text-[#0b2b26]" value={reason} onChange={(e) => setReason(e.target.value)} />
               </label>
               <Button variant="outline" disabled={busy || !rejectReady} onClick={() => fire('reject', { reason: reason.trim() })}>
                 <X className="h-4 w-4" /> Reject
@@ -449,16 +449,16 @@ export const StagedProductReview = () => {
     <section className="space-y-6">
       <div>
         <h2 className="font-heading text-3xl font-semibold">Staged products</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#6f625a]">Imported products stay hidden until you approve and publish them. Check the details, set the PKR price and stock, then approve.</p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#52645f]">Imported products stay hidden until you approve and publish them. Check the details, set the PKR price and stock, then approve.</p>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3 rounded-3xl border border-[#e7dac8] bg-white p-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-3xl border border-[#dfe3df] bg-white p-4">
         <label className="text-sm">Product path on the configured source
-          <input className="mt-1 block w-72 rounded-lg border border-[#d8c8b4] px-2 py-1" placeholder="/products/example-handle" value={path} onChange={(e) => setPath(e.target.value)} />
+          <input className="mt-1 block w-72 rounded-lg border border-[#6f847d] px-2 py-1" placeholder="/products/example-handle" value={path} onChange={(e) => setPath(e.target.value)} />
         </label>
         <Button disabled={!path.trim()} onClick={queue}><Plus className="h-4 w-4" /> Queue ingestion</Button>
         <label className="ml-auto text-sm">Status
-          <select className="mt-1 block rounded-lg border border-[#d8c8b4] px-2 py-1" value={filter} onChange={(e) => setFilter(e.target.value as StagedStatus | 'all')}>
+          <select className="mt-1 block rounded-lg border border-[#6f847d] px-2 py-1" value={filter} onChange={(e) => setFilter(e.target.value as StagedStatus | 'all')}>
             <option value="all">All</option>
             {STAGED_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
           </select>
@@ -472,7 +472,7 @@ export const StagedProductReview = () => {
       {notice ? <p role="status" className="rounded-2xl bg-green-50 p-3 text-sm text-green-800">{notice}</p> : null}
 
       <div className="space-y-8">
-        {!loading && items.length === 0 && !error ? <p className="text-sm text-[#6f625a]">No staged products for this filter.</p> : null}
+        {!loading && items.length === 0 && !error ? <p className="text-sm text-[#52645f]">No staged products for this filter.</p> : null}
         {items.map((item) => <StagedProductCard key={item._id} item={item} busy={busyId === item._id} onAction={act} />)}
       </div>
     </section>

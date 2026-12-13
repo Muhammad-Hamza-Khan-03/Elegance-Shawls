@@ -42,7 +42,7 @@ export const AdminLoginForm = () => {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label htmlFor="admin-email" className="mb-2 block text-sm font-medium text-[#4b3a31]">
+        <label htmlFor="admin-email" className="mb-2 block text-sm font-medium text-[#123f38]">
           Email
         </label>
         <input
@@ -51,13 +51,13 @@ export const AdminLoginForm = () => {
           autoComplete="username"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-[#9a6b3f] focus:ring-2 focus:ring-[#d8b994]/60"
+          className="w-full rounded-2xl border border-[#6f847d] bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-[#1f6b4a] focus:ring-2 focus:ring-[#e8b960]/60"
           required
         />
       </div>
 
       <div>
-        <label htmlFor="admin-password" className="mb-2 block text-sm font-medium text-[#4b3a31]">
+        <label htmlFor="admin-password" className="mb-2 block text-sm font-medium text-[#123f38]">
           Password
         </label>
         <input
@@ -66,7 +66,7 @@ export const AdminLoginForm = () => {
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-[#9a6b3f] focus:ring-2 focus:ring-[#d8b994]/60"
+          className="w-full rounded-2xl border border-[#6f847d] bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-[#1f6b4a] focus:ring-2 focus:ring-[#e8b960]/60"
           required
         />
       </div>
@@ -77,7 +77,7 @@ export const AdminLoginForm = () => {
         </p>
       ) : null}
 
-      <Button type="submit" className="w-full rounded-2xl bg-[#2f241f] py-6 text-sm font-semibold text-white hover:bg-[#4a382f]" disabled={loading}>
+      <Button type="submit" className="w-full rounded-2xl bg-[#0b2b26] py-6 text-sm font-semibold text-white hover:bg-[#123f38]" disabled={loading}>
         {loading ? 'Signing in…' : 'Sign in'}
       </Button>
     </form>

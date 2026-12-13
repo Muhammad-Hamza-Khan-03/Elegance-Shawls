@@ -3,8 +3,10 @@
 import { MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Minus, Plus, ShoppingBag } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Check, ChevronDown, MessageCircle, Minus, Plus, RotateCcw, Truck } from 'lucide-react';
+import { CATEGORY_LABELS } from '@/lib/categories';
+import { isNew, swatchFor } from '@/lib/shop';
+import { ProductCard } from './ProductCard';
 import { Product } from '@/types/types';
 import { useCart } from '@/components/cart/CartProvider';
 import { api } from '@/lib/api';
@@ -25,6 +27,7 @@ interface ProductExperienceProps {
   product: Product;
   siteUrl: string;
   whatsappNumber: string;
+  related?: Product[];
 }
 
 export const getInitialVariant = (product: Product) =>
@@ -33,7 +36,7 @@ export const getInitialVariant = (product: Product) =>
 export const clampQuantity = (value: number, stock: number) =>
   Math.max(1, Math.min(stock || 1, Number(value) || 1));
 
-export function ProductExperience({ product, siteUrl, whatsappNumber }: ProductExperienceProps) {
+export function ProductExperience({ product, siteUrl, whatsappNumber, related = [] }: ProductExperienceProps) {
   const { items, addItem, setItemQuantity } = useCart();
   const firstAvailable = getInitialVariant(product);
   const [selectedId, setSelectedId] = useState(firstAvailable?.id || product.variants[0]?.id || '');
@@ -122,107 +125,123 @@ export function ProductExperience({ product, siteUrl, whatsappNumber }: ProductE
   ].filter(Boolean) as string[]);
   const teaser = product.description ? firstParagraph(product.description) : '';
 
+  const kind = CATEGORY_LABELS[product.category] ?? product.category;
+  const stock = selected?.stock ?? 0;
+  const stockLine = stock < 1 ? { dot: 'bg-ruby', text: 'text-ruby', label: 'Out of stock' }
+    : stock <= 3 ? { dot: 'bg-amber-dot', text: 'text-amber-dot', label: `${stock} available, only a few left` }
+    : { dot: 'bg-leaf', text: 'text-leaf', label: `${stock} available` };
+  const details: [string, string | undefined][] = [['Material', product.material], ['Size', product.sizing], ['Weight', product.weight], ['Item number', product.itemNumber]].map(([label, value]) => [label as string, value ? String(value) : undefined]);
+  const total = formatCurrency((selected?.price || product.price) * quantity, product.currency);
+  const gold = 'inline-flex h-14 w-full items-center justify-center gap-2 rounded-lg bg-gold px-8 text-base font-bold text-forest hover:brightness-95';
+  const accordion = 'group border-b border-line py-4';
+  const summary = 'flex min-h-11 cursor-pointer list-none items-center justify-between font-bold [&::-webkit-details-marker]:hidden';
+
   return (
-    <main id="main-content" className="min-h-screen bg-[#fbf7f0] px-6 pb-28 pt-12 text-[#2f241f] md:pb-12">
-      <section className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1.05fr_0.95fr]">
-        <div className="space-y-4">
-          <Link href="/products" className="text-sm font-medium text-[#9a6b3f] hover:underline">
-            ← Back to collection
-          </Link>
-          <div className="relative aspect-[3/4] overflow-hidden rounded-3xl border border-[#e7dac8] bg-[#efe5d5] shadow-sm">
+    <main id="main-content" className="mx-auto max-w-[1280px] px-5 pb-28 pt-5 sm:px-8 md:pb-12">
+      <nav aria-label="Breadcrumb" className="text-sm text-ink-soft">
+        <Link href="/" className="hover:underline">Home</Link> <span aria-hidden="true">/</span> <Link href={`/products?category=${product.category}`} className="hover:underline">{kind}</Link> <span aria-hidden="true">/</span> <span aria-current="page" className="font-semibold text-forest">{product.name}</span>
+      </nav>
+      <section className="mt-5 grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:gap-12">
+        <div>
+          <div className="relative aspect-square overflow-hidden rounded-2xl bg-mist">
             <Image src={activeImage} alt={`${product.name}${selected ? ` in ${selected.color}` : ''}`} fill priority sizes="(max-width: 1024px) 100vw, 55vw" className="object-cover" />
+            {isNew(product) && <span className="absolute left-4 top-4 rounded-md bg-gold px-2.5 py-1 text-xs font-bold text-forest">New</span>}
           </div>
           {gallery.length > 1 && (
-            <div className="grid grid-cols-4 gap-3" aria-label="Product images">
-              {gallery.slice(0, 8).map((image, index) => (
-                <button key={image} type="button" onClick={() => setActiveImage(image)} aria-label={`View product image ${index + 1}`} aria-pressed={activeImage === image} className={`relative aspect-square overflow-hidden rounded-2xl border bg-[#efe5d5] ${activeImage === image ? 'border-[#2f241f] ring-2 ring-[#2f241f]/20' : 'border-[#e7dac8]'}`}>
-                  <Image src={image} alt="" fill sizes="(max-width: 1024px) 25vw, 12vw" className="object-cover" />
+            <div className="mt-3 grid grid-cols-4 gap-3" role="group" aria-label="Product images">
+              {gallery.slice(0, 4).map((image, index) => (
+                <button key={image} type="button" onClick={() => setActiveImage(image)} aria-label={`View product image ${index + 1}`} aria-pressed={activeImage === image} className={`relative aspect-square overflow-hidden rounded-xl bg-mist ${activeImage === image ? 'ring-2 ring-forest ring-offset-2' : ''}`}>
+                  <Image src={image} alt="" fill sizes="120px" className="object-cover" />
                 </button>
               ))}
             </div>
           )}
         </div>
 
-        <div className="space-y-7 rounded-3xl border border-[#e7dac8] bg-white/80 p-8 shadow-sm lg:sticky lg:top-8 lg:self-start">
-          <div className="space-y-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#9a6b3f]">{product.category}</p>
-            <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{product.name}</h1>
-            <p className="text-2xl font-semibold">{formatCurrency(selected?.price ?? product.price, product.currency)}</p>
-            <p className={`text-sm font-medium ${selected?.stock ? 'text-emerald-700' : 'text-red-700'}`} aria-live="polite">
-              {selected?.stock ? `${selected.stock} available` : 'Out of stock'}
-            </p>
-          </div>
+        <div>
+          <Link href={`/products?category=${product.category}`} className="text-sm font-bold hover:underline">{kind}</Link>
+          <h1 className="mt-1 text-4xl leading-tight">{product.name}</h1>
+          {product.itemNumber && <p className="mt-1 text-sm text-ink-soft">Item {product.itemNumber}</p>}
+          <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="text-3xl font-bold">{formatCurrency(selected?.price ?? product.price, product.currency)}</span>
+            <span className={`inline-flex items-center gap-2 text-sm font-semibold ${stockLine.text}`} aria-live="polite"><span aria-hidden="true" className={`h-2 w-2 rounded-full ${stockLine.dot}`} />{stockLine.label}</span>
+          </p>
+          {teaser && <div className="mt-4"><p className="line-clamp-3 leading-7 text-ink-soft">{teaser}</p><a href="#product-details" className="mt-1 inline-flex min-h-11 items-center text-sm font-bold underline underline-offset-4">Read the full description</a></div>}
 
-          {teaser && (
-            <div className="space-y-2">
-              <p className="line-clamp-4 leading-7 text-[#6f625a]">{teaser}</p>
-              <a href="#product-details" className="inline-block text-sm font-semibold text-[#9a6b3f] underline underline-offset-4">Read the full description</a>
-            </div>
-          )}
-
-          <div className="grid gap-3 rounded-2xl bg-[#fbf7f0] p-5 text-sm text-[#6f625a]">
-            {product.material && <p><span className="font-semibold text-[#2f241f]">Material:</span> {product.material}</p>}
-            {product.sizing && <p><span className="font-semibold text-[#2f241f]">Sizing:</span> {product.sizing}</p>}
-            {product.weight && <p><span className="font-semibold text-[#2f241f]">Weight:</span> {product.weight}</p>}
-            {product.itemNumber && <p><span className="font-semibold text-[#2f241f]">Item:</span> {product.itemNumber}</p>}
-          </div>
-
-          <fieldset className="space-y-3">
-            <legend className="font-semibold">Choose color and size</legend>
-            <div role="radiogroup" aria-label="Available product options" className="grid gap-2 sm:grid-cols-2">
+          <fieldset className="mt-6">
+            <legend className="mb-3 text-sm"><span className="font-bold">Colour:</span> <span className="text-ink-soft">{selected ? `${selected.color}, ${selected.size}` : ''}</span></legend>
+            <div role="radiogroup" aria-label="Available product options" className="flex flex-wrap gap-2">
               {product.variants.map((variant) => (
-                <button key={variant.id} type="button" role="radio" aria-checked={selectedId === variant.id} disabled={variant.stock < 1} onClick={() => selectVariant(variant.id)} className={`rounded-2xl border px-4 py-3 text-left text-sm transition ${selectedId === variant.id ? 'border-[#2f241f] bg-[#2f241f] text-white' : 'border-[#e7dac8] bg-[#fbf7f0]'} disabled:cursor-not-allowed disabled:opacity-45`}>
-                  <span className="block font-semibold">{variant.color}</span>
-                  <span className="block text-xs opacity-75">{variant.size} · {variant.stock > 0 ? `${variant.stock} available` : 'Out of stock'}</span>
+                <button key={variant.id} type="button" role="radio" aria-checked={selectedId === variant.id} disabled={variant.stock < 1} onClick={() => selectVariant(variant.id)} title={variant.stock > 0 ? `${variant.stock} available` : 'Out of stock'} className={`inline-flex min-h-11 items-center gap-2 rounded-full border bg-white py-1.5 pl-2 pr-4 text-sm font-semibold transition ${selectedId === variant.id ? 'border-2 border-forest' : 'border-line hover:border-forest'} disabled:cursor-not-allowed disabled:text-ink-soft disabled:line-through disabled:opacity-60`}>
+                  <span aria-hidden="true" className="h-6 w-6 rounded-full border border-black/10" style={{ background: swatchFor(variant.color) }} />
+                  {variant.color}
+                  <span className="sr-only">, {variant.size}, {variant.stock > 0 ? `${variant.stock} available` : 'out of stock'}</span>
                 </button>
               ))}
             </div>
           </fieldset>
 
-          <div className="space-y-3">
-            <label htmlFor="quantity" className="font-semibold">Quantity</label>
-            <div className="flex w-fit items-center overflow-hidden rounded-full border border-[#e7dac8] bg-[#fbf7f0]">
-              <button type="button" aria-label="Decrease quantity" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1} className="p-3 disabled:opacity-35"><Minus className="h-4 w-4" /></button>
-              <input id="quantity" type="number" min={1} max={selected?.stock || 1} value={quantity} onChange={(event) => setQuantity(clampQuantity(Number(event.target.value), selected?.stock || 0))} inputMode="numeric" className="w-14 bg-transparent text-center font-semibold outline-none" />
-              <button type="button" aria-label="Increase quantity" onClick={() => setQuantity((value) => Math.min(selected?.stock || 1, value + 1))} disabled={!selected || quantity >= selected.stock} className="p-3 disabled:opacity-35"><Plus className="h-4 w-4" /></button>
+          <div className="mt-6 flex items-end gap-3">
+            <div>
+              <label htmlFor="quantity" className="sr-only">Quantity</label>
+              <div className="flex items-center rounded-lg border border-input bg-white">
+                <button type="button" aria-label="Decrease quantity" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1} className="flex h-14 w-12 items-center justify-center disabled:opacity-35"><Minus className="h-4 w-4" aria-hidden="true" /></button>
+                <input id="quantity" type="number" min={1} max={selected?.stock || 1} value={quantity} onChange={(event) => setQuantity(clampQuantity(Number(event.target.value), selected?.stock || 0))} inputMode="numeric" className="h-14 w-12 bg-transparent text-center font-bold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+                <button type="button" aria-label="Increase quantity" onClick={() => setQuantity((value) => Math.min(selected?.stock || 1, value + 1))} disabled={!selected || quantity >= selected.stock} className="flex h-14 w-12 items-center justify-center disabled:opacity-35"><Plus className="h-4 w-4" aria-hidden="true" /></button>
+              </div>
             </div>
+            <button type="button" onClick={handleAddToCart} className="h-14 flex-1 rounded-lg border border-forest bg-white px-6 text-base font-bold text-forest hover:bg-mist">{cartLine ? 'Update cart item' : 'Add to cart'}</button>
           </div>
+          <p className="mt-2 text-sm text-ink-soft">Order total <strong className="text-forest">{total}</strong></p>
 
-          <div className="rounded-2xl bg-[#fbf7f0] p-4 text-sm">
-            <div className="flex justify-between gap-4"><span>Order total</span><strong>{formatCurrency((selected?.price || product.price) * quantity, product.currency)}</strong></div>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Button type="button" onClick={handleAddToCart} className="rounded-full bg-[#d9c1a2] px-8 py-4 text-sm font-semibold text-[#2f241f] transition hover:bg-[#cbb08c]">
-              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-              {cartLine ? 'Update cart item' : 'Add to cart'}
-            </Button>
+          <div className="mt-4">
             {whatsappUrl ? (
-              <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={handleOrderClick} className="rounded-full bg-[#2f241f] px-8 py-4 text-center text-sm font-semibold text-white transition hover:bg-[#4a382f]">
-                Order on WhatsApp
-              </a>
+              <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={handleOrderClick} className={gold}><MessageCircle className="h-5 w-5" aria-hidden="true" />Order on WhatsApp</a>
             ) : (
-              <button type="button" disabled className="rounded-full bg-[#8b817c] px-8 py-4 text-center text-sm font-semibold text-white">Order unavailable</button>
+              <button type="button" disabled className={`${gold} cursor-not-allowed bg-line text-ink-soft hover:brightness-100`}>Order unavailable</button>
             )}
           </div>
+          {(configurationError || orderError) && <p role="alert" className="mt-3 text-sm font-semibold text-ruby">{configurationError || orderError}</p>}
+          {cartLine && <p className="mt-3 text-sm text-ink-soft">This variant is already in your cart. Use the cart page to adjust quantity across products.</p>}
 
-          {(configurationError || orderError) && <p role="alert" className="text-center text-sm text-red-700">{configurationError || orderError}</p>}
-          {cartLine && <p className="text-center text-sm text-[#6f625a]">This variant is already in your cart. Use the cart page to adjust quantity across products.</p>}
-          <p className="text-center text-xs leading-6 text-[#6f625a]">WhatsApp will open with your selected product details. Availability and delivery are confirmed manually.</p>
+          <ul className="mt-5 space-y-3 rounded-xl bg-mist p-5 text-sm leading-6">
+            <li className="flex gap-3"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span><strong>Nothing to pay here.</strong> WhatsApp opens with this product filled in; we confirm stock first.</span></li>
+            <li className="flex gap-3"><Truck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span><strong>Delivery in Pakistan.</strong> Cost and timing confirmed for your city. <Link href="/delivery" className="underline underline-offset-2">Delivery details</Link></span></li>
+            <li className="flex gap-3"><RotateCcw className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span><strong>Returns.</strong> Message us in your order conversation first. <Link href="/returns" className="underline underline-offset-2">Returns policy</Link></span></li>
+          </ul>
+
+          <div className="mt-6 border-t border-line">
+            {product.description && (
+              <details id="product-details" open className={accordion}>
+                <summary className={summary}>About this product<ChevronDown className="h-4 w-4 transition group-open:rotate-180" aria-hidden="true" /></summary>
+                <MarkdownText text={product.description} size="md" className="mt-3 max-w-prose [&_h4:first-child]:pt-0" />
+              </details>
+            )}
+            {details.some(([, value]) => value) && (
+              <details className={accordion}>
+                <summary className={summary}>Details<ChevronDown className="h-4 w-4 transition group-open:rotate-180" aria-hidden="true" /></summary>
+                <dl className="mt-3 text-sm">{details.filter(([, value]) => value).map(([label, value]) => <div key={label} className="flex justify-between gap-4 border-t border-line py-2.5 first:border-0"><dt className="text-ink-soft">{label}</dt><dd className="text-right font-medium">{value}</dd></div>)}</dl>
+              </details>
+            )}
+          </div>
         </div>
       </section>
-      {product.description && (
-        <section id="product-details" aria-labelledby="product-details-heading" className="mx-auto mt-12 max-w-6xl scroll-mt-8">
-          <div className="rounded-3xl border border-[#e7dac8] bg-white/80 px-6 py-8 shadow-sm sm:px-10">
-            <h2 id="product-details-heading" className="text-xs font-semibold uppercase tracking-[0.3em] text-[#9a6b3f]">About this product</h2>
-            <MarkdownText text={product.description} size="md" className="mx-auto mt-4 max-w-3xl [&_h4:first-child]:pt-0" />
+
+      {related.length > 0 && (
+        <section aria-labelledby="related-heading" className="mt-14">
+          <h2 id="related-heading" className="text-3xl">You may also like</h2>
+          <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-6">
+            {related.slice(0, 4).map((item) => <ProductCard key={item.id || item.slug} product={item} sizes="(max-width: 1024px) 50vw, 25vw" />)}
           </div>
         </section>
       )}
+
       {whatsappUrl && (
-        <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={handleOrderClick} className="fixed inset-x-4 bottom-4 z-40 rounded-full bg-[#2f241f] px-8 py-4 text-center text-sm font-semibold text-white shadow-xl md:hidden">
-          Order on WhatsApp
-        </a>
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white p-3 md:hidden">
+          <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={handleOrderClick} className="flex h-14 items-center justify-between rounded-lg bg-gold px-5 text-base font-bold text-forest">
+            <span>Order on WhatsApp</span><span>{total}</span>
+          </a>
+        </div>
       )}
     </main>
   );

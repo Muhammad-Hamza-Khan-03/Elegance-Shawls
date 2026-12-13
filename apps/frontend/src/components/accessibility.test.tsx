@@ -15,12 +15,10 @@ const product: Product = {
 };
 
 describe('storefront accessibility landmarks and controls', () => {
-  it('exposes labelled navigation and a correctly described menu control', () => {
+  it('exposes labelled navigation (no hamburger: phones get scrollable category links and a bottom bar)', () => {
     const html = renderToStaticMarkup(<CartProvider><Navbar /></CartProvider>);
     expect(html).toContain('aria-label="Main navigation"');
-    expect(html).toContain('aria-label="Open navigation menu"');
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).not.toContain('aria-label="Mobile navigation"');
+    expect(html).not.toContain('aria-label="Open navigation menu"');
   });
 
   it('provides discoverable customer-information links in the footer', () => {
