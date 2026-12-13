@@ -134,6 +134,7 @@ def test_all_providers_failing_raises_so_callers_can_degrade(monkeypatch):
 def test_personal_data_is_never_sent_to_free_tier_providers_even_when_misconfigured(monkeypatch):
     seen = []
     monkeypatch.setattr(settings, "llm_production_chain", "groq/a,gemini/b,ollama/private")
+    monkeypatch.setattr(settings, "llm_provider_training_policies", "ollama=self_hosted")
     asyncio.run(gateway_with(ok(), seen).complete(MESSAGES, personal=True))
     assert [str(r.url) for r in seen] == ["http://localhost:11434/v1/chat/completions"]   # self-hosted only
 
@@ -163,3 +164,10 @@ def test_default_route_sends_builtin_providers_to_the_adapter_and_others_to_lite
     asyncio.run(gw._route_completion("groq/x", MESSAGES, 1))
     asyncio.run(gw._route_completion("mistral/x", MESSAGES, 1))
     assert calls == [("adapter", "groq/x"), ("litellm", "mistral/x")]
+
+
+def test_openai_is_a_built_in_paid_provider_and_never_a_free_tier(monkeypatch):
+    from llm.gateway import is_free_tier
+    from llm.openai_compatible import PROVIDERS
+    assert supports("openai/gpt-4.1-mini") and PROVIDERS["openai"] == ("https://api.openai.com/v1", "OPENAI_API_KEY")
+    assert not is_free_tier("openai/gpt-4.1-mini")   # the default free-tier list stays groq,gemini,openrouter

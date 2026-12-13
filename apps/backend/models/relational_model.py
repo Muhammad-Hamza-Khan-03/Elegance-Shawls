@@ -1,7 +1,7 @@
 """PostgreSQL relational schema (issues #95, S1): the sole source of truth for the catalogue, ingestion and platform tables.
 
 Enums are constrained text (CHECK), timestamps are timezone-aware UTC, IDs are UUIDs.
-Memory, embeddings, voice, enrichment, enquiries and the catalogue are later phases.
+Memory, embeddings, voice and enrichment are later phases.
 """
 import uuid
 from datetime import datetime
@@ -9,11 +9,11 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    ARRAY, CHAR, BigInteger, Boolean, CheckConstraint, Computed, DateTime, ForeignKey, ForeignKeyConstraint, Identity, Index, Integer, MetaData, Numeric, Text,
+    ARRAY, LargeBinary, CHAR, BigInteger, Boolean, CheckConstraint, Computed, DateTime, ForeignKey, ForeignKeyConstraint, Identity, Index, Integer, MetaData, Numeric, Text,
     UniqueConstraint, func, text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
 from pgvector.sqlalchemy import Vector
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 CUSTOMER_STATUSES = ("anonymous", "registered")
@@ -24,8 +24,17 @@ MESSAGE_SCRIPTS = ("en", "ur", "roman_ur")
 TOOL_CALL_STATUSES = ("ok", "error", "rejected", "timeout")
 EVENT_TYPES = ("view", "search", "impression", "click", "add_to_cart", "ui_action", "voice", "handoff")
 ACTOR_TYPES = ("system", "admin", "customer", "agent")
+ADMIN_ROLES = ("viewer", "editor", "owner")
+ADMIN_STATUSES = ("active", "disabled")
+# "accepted" = an authorised mutation was admitted and not yet finalised; a row left there means its outcome was not recorded.
+AUDIT_OUTCOMES = ("accepted", "success", "failure", "denied")
 OUTBOX_AGGREGATES = ("product", "variant")
 OUTBOX_EVENT_TYPES = ("created", "updated", "archived")
+MEMORY_CATEGORIES = ("preference", "session_constraint", "purchase_context")  # explicit only; weak signals are inferred, so out of scope
+MEMORY_SOURCES = ("user_explicit", "memory_page")
+MEMORY_STATUSES = ("active", "deleted")  # deleted = tombstone: identity and timestamps only, content scrubbed
+ACTION_EXECUTION_TYPES = ("add_to_cart", "start_whatsapp_enquiry")
+ACTION_EXECUTION_STATUSES = ("pending", "committed", "failed")
 PRODUCT_CATEGORIES = ("shawls", "stoles", "scarves")
 PRODUCT_STATUSES = ("active", "draft", "out_of_stock", "archived")
 JOB_STATUSES = ("queued", "running", "succeeded", "retrying", "failed", "cancelled")
@@ -61,10 +70,15 @@ def _created_at() -> Mapped[datetime]:
 
 class Customer(Base):
     __tablename__ = "customers"
-    __table_args__ = (CheckConstraint(_in("status", CUSTOMER_STATUSES), name="status"),)
+    __table_args__ = (
+        CheckConstraint(_in("status", CUSTOMER_STATUSES), name="status"),
+        CheckConstraint("memory_version >= 0", name="memory_version_nonnegative"),
+    )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="anonymous")
+    # Monotonic privacy epoch. Queued extraction captures it and must reject stale work after delete/disable.
+    memory_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
@@ -83,6 +97,42 @@ class CustomerIdentity(Base):
     customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customers.id", ondelete="CASCADE"), nullable=False)
     provider: Mapped[str] = mapped_column(Text, nullable=False)
     subject: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class CustomerSession(Base):
+    """Server-side customer session (M4). Only the SHA-256 of the opaque bearer token is stored, so a database read cannot replay one."""
+    __tablename__ = "customer_sessions"
+    __table_args__ = (
+        CheckConstraint("token_hash ~ '^[0-9a-f]{64}$'", name="token_hash_format"),
+        CheckConstraint("exchange_hash IS NULL OR exchange_hash ~ '^[0-9a-f]{64}$'", name="exchange_hash_format"),
+        CheckConstraint("expires_at > created_at", name="expiry_after_creation"),
+        UniqueConstraint("token_hash"),
+        Index("ix_customer_sessions_customer_id_live", "customer_id", postgresql_where=text("revoked_at IS NULL")),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customers.id", ondelete="CASCADE"), nullable=False)
+    token_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    exchange_hash: Mapped[str | None] = mapped_column(CHAR(64), unique=True)
+    created_at: Mapped[datetime] = _created_at()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class AnonymousMerge(Base):
+    """One terminal, consented attribution per signed anonymous event session."""
+    __tablename__ = "anonymous_merges"
+    __table_args__ = (
+        CheckConstraint("session_hash ~ '^[0-9a-f]{64}$'", name="session_hash_format"),
+        CheckConstraint("merged_count BETWEEN 1 AND 100", name="merged_count_bounds"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    session_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False, unique=True)
+    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customers.id", ondelete="CASCADE"), nullable=False)
+    merged_count: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = _created_at()
 
 
@@ -164,6 +214,7 @@ class AuditLog(Base):
     __tablename__ = "audit_log"
     __table_args__ = (
         CheckConstraint(_in("actor_type", ACTOR_TYPES), name="actor_type"),
+        CheckConstraint(_in("outcome", AUDIT_OUTCOMES), name="outcome"),
         Index("ix_audit_log_created_at", "created_at"),
         Index("ix_audit_log_target_created_at", "target", "created_at"),
     )
@@ -176,6 +227,56 @@ class AuditLog(Base):
     before: Mapped[dict | None] = mapped_column(JSONB)
     after: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created_at()
+    outcome: Mapped[str] = mapped_column(Text, nullable=False, server_default="success")
+    # Non-secret context only (HTTP status, reason codes); never credentials, tokens or request bodies.
+    detail: Mapped[dict | None] = mapped_column(JSONB)
+
+
+class AdminAccount(Base):
+    """An individual administrator. Accounts are disabled, never deleted, so audit attribution stays resolvable."""
+    __tablename__ = "admin_accounts"
+    __table_args__ = (
+        CheckConstraint(_in("role", ADMIN_ROLES), name="role"),
+        CheckConstraint(_in("status", ADMIN_STATUSES), name="status"),
+        CheckConstraint("email = lower(email) AND char_length(email) BETWEEN 3 AND 254", name="email_format"),
+        CheckConstraint("failed_login_count >= 0", name="failed_logins_nonnegative"),
+        UniqueConstraint("email"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+    display_name: Mapped[str | None] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="active")
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)   # scrypt$n$r$p$salt$hash, see security/passwords.py
+    failed_login_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    password_changed_at: Mapped[datetime] = _created_at()
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("admin_accounts.id"))
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class AdminSession(Base):
+    """Server-side session. Only the SHA-256 of the bearer token is stored, so a database read cannot replay a session."""
+    __tablename__ = "admin_sessions"
+    __table_args__ = (
+        CheckConstraint("expires_at > created_at", name="expiry_after_creation"),
+        UniqueConstraint("token_hash"),
+        Index("ix_admin_sessions_account_id_live", "account_id", postgresql_where=text("revoked_at IS NULL")),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("admin_accounts.id", ondelete="CASCADE"), nullable=False)
+    token_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class Outbox(Base):
@@ -446,6 +547,287 @@ class StagedProductAudit(Base):
     to_status: Mapped[str | None] = mapped_column(Text)
     actor: Mapped[str] = mapped_column(Text, nullable=False, server_default="admin")
     note: Mapped[str | None] = mapped_column(Text)
+
+
+class Enquiry(Base):
+    """A WhatsApp handoff reference. Deliberately holds no customer details or session identifier, and is not an order."""
+    __tablename__ = "enquiries"
+    __table_args__ = (
+        UniqueConstraint("reference"),
+        CheckConstraint("reference ~ '^ES-[A-Z0-9]{6,12}$'", name="reference_format"),
+        CheckConstraint("currency = upper(currency)", name="currency_upper"),
+        CheckConstraint("total >= 0", name="total_nonnegative"),
+        CheckConstraint("jsonb_typeof(items) = 'array' AND jsonb_array_length(items) BETWEEN 1 AND 50", name="items_array"),
+        CheckConstraint(_in("status", ("handed_off", "contacted", "converted", "lost")), name="status"),
+        CheckConstraint("link_source IS NULL OR link_source IN ('reference', 'staff')", name="link_source"),
+        Index("ix_enquiries_created_at", text("created_at DESC"), text("id DESC")),
+        Index("ix_enquiries_whatsapp_contact_id", "whatsapp_contact_id", text("created_at DESC")),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    reference: Mapped[str] = mapped_column(Text, nullable=False)
+    # Snapshot of what the server validated: product_id, variant_id, product, color, size, quantity, unit_price.
+    items: Mapped[list] = mapped_column(JSONB, nullable=False)
+    currency: Mapped[str] = mapped_column(CHAR(3), nullable=False)
+    total: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+    # WhatsApp bridge (migration 0019); all inert while WHATSAPP_BRIDGE_ENABLED=false.
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="handed_off")
+    whatsapp_contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("whatsapp_contacts.id", ondelete="SET NULL"))
+    linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    link_source: Mapped[str | None] = mapped_column(Text)
+    customer_details: Mapped[dict | None] = mapped_column(JSONB)
+    bot_paused_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class WhatsAppContact(Base):
+    __tablename__ = "whatsapp_contacts"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    chat_jid: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    lid: Mapped[str | None] = mapped_column(Text)
+    phone_e164: Mapped[str | None] = mapped_column(Text)
+    display_name: Mapped[str | None] = mapped_column(Text)
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"))
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class WhatsAppMessage(Base):
+    __tablename__ = "whatsapp_messages"
+    __table_args__ = (
+        CheckConstraint(_in("direction", ("in", "out")), name="direction"),
+        CheckConstraint(_in("type", ("text", "image", "audio", "video", "document", "other")), name="type"),
+        CheckConstraint(_in("sent_by", ("customer", "staff", "bot")), name="sent_by"),
+        Index("ix_whatsapp_messages_contact_sent", "contact_id", "sent_at"),
+        Index("ix_whatsapp_messages_enquiry_sent", "enquiry_id", "sent_at"),
+    )
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    wa_message_id: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    contact_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("whatsapp_contacts.id", ondelete="CASCADE"), nullable=False)
+    direction: Mapped[str] = mapped_column(Text, nullable=False)
+    from_me: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    type: Mapped[str] = mapped_column(Text, nullable=False)
+    text: Mapped[str | None] = mapped_column(Text)
+    sent_by: Mapped[str] = mapped_column(Text, nullable=False)
+    quoted_wa_id: Mapped[str | None] = mapped_column(Text)
+    media_ref: Mapped[str | None] = mapped_column(Text)
+    enquiry_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("enquiries.id", ondelete="SET NULL"))
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class WhatsAppAuthEntry(Base):
+    """Baileys auth state for the bridge (WHATSAPP_AUTH_STORE=postgres). Read and written only by the bridge, through its own role;
+    `value` is AES-256-GCM ciphertext under a key this database never holds. The backend never touches this table."""
+    __tablename__ = "whatsapp_auth_entries"
+    __table_args__ = (UniqueConstraint("session", "kind", "key_id"),)
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    session: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    key_id: Mapped[str] = mapped_column(Text, nullable=False)
+    value: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class VariantImageEmbedding(Base):
+    """CLIP vector of a catalogue variant's image (WhatsApp image matching). Derived and rebuildable; customer photos are never stored."""
+    __tablename__ = "variant_image_embeddings"
+    __table_args__ = (
+        UniqueConstraint("variant_id", "model"),
+        CheckConstraint("image_hash ~ '^[0-9a-f]{64}$'", name="image_hash_format"),
+    )
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    variant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("variants.id", ondelete="CASCADE"), nullable=False)
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    image_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding: Mapped[list[float]] = mapped_column(Vector(512), nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class ActionExecution(Base):
+    """Cross-worker idempotency claim and fixed-shape audit record for one confirmed assistant action (M3-S4). Holds only the
+    SHA-256 of the session id, never params, prices or customer details."""
+    __tablename__ = "action_executions"
+    __table_args__ = (
+        UniqueConstraint("session_hash", "idempotency_key"),
+        CheckConstraint(_in("action_type", ACTION_EXECUTION_TYPES), name="action_type"),
+        CheckConstraint(_in("status", ACTION_EXECUTION_STATUSES), name="status"),
+        CheckConstraint("session_hash ~ '^[0-9a-f]{64}$' AND fingerprint ~ '^[0-9a-f]{64}$'", name="hash_format"),
+        CheckConstraint("attempt >= 1 AND replay_count >= 0", name="counters"),
+        CheckConstraint("(status = 'committed') = (result IS NOT NULL)", name="result_iff_committed"),
+        CheckConstraint("(status = 'failed') = (reason IS NOT NULL)", name="reason_iff_failed"),
+        CheckConstraint("jsonb_typeof(audit) = 'object'", name="audit_object"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    session_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(Text, nullable=False)
+    action_type: Mapped[str] = mapped_column(Text, nullable=False)
+    fingerprint: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    # Bumped on every (re)claim; commit/fail only apply to the attempt that still owns the row.
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+    lease_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    result: Mapped[dict | None] = mapped_column(JSONB)  # set iff committed: the non-sensitive payload already returned to the browser
+    reason: Mapped[str | None] = mapped_column(Text)  # set iff failed: a fixed code, never exception text
+    audit: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    replay_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _created_at()
+
+
+class MemoryConsent(Base):
+    """Per-customer opt-in to explicit memory. No row means no consent: memory is off by default."""
+    __tablename__ = "memory_consents"
+    __table_args__ = (UniqueConstraint("customer_id"), CheckConstraint("char_length(policy_version) BETWEEN 1 AND 32", name="policy_version"))
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customers.id", ondelete="CASCADE"), nullable=False)
+    granted: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    policy_version: Mapped[str] = mapped_column(Text, nullable=False)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class MemoryItem(Base):
+    """One thing a customer explicitly asked to be remembered (M4-S1). Always read and written with customer_id in the predicate.
+    Deleting scrubs key, value, reason, source_ref and fingerprint in place and keeps a tombstone so a replayed create cannot
+    resurrect it; the tombstone holds no content."""
+    __tablename__ = "memory_items"
+    __table_args__ = (
+        UniqueConstraint("customer_id", "idempotency_key"),
+        CheckConstraint(_in("category", MEMORY_CATEGORIES), name="category"),
+        CheckConstraint(_in("source", MEMORY_SOURCES), name="source"),
+        CheckConstraint(_in("status", MEMORY_STATUSES), name="status"),
+        CheckConstraint("idempotency_key ~ '^idem_[A-Za-z0-9_-]{16,64}$'", name="idempotency_key_format"),
+        CheckConstraint("retention_days BETWEEN 1 AND 365 AND version >= 1", name="bounds"),
+        CheckConstraint("expires_at > created_at", name="expiry_after_creation"),
+        CheckConstraint("status <> 'active' OR (key ~ '^[a-z][a-z0-9_]{0,63}$' AND char_length(value) BETWEEN 1 AND 200 "
+                        "AND (reason IS NULL OR char_length(reason) BETWEEN 1 AND 200) AND fingerprint ~ '^[0-9a-f]{64}$')", name="active_content"),
+        CheckConstraint("status <> 'deleted' OR (key IS NULL AND value IS NULL AND reason IS NULL AND source_ref IS NULL "
+                        "AND fingerprint IS NULL AND deleted_at IS NOT NULL)", name="deleted_is_scrubbed"),
+        Index("ix_memory_items_customer_id_key_active", "customer_id", "key", unique=True, postgresql_where=text("status = 'active'")),
+        Index("ix_memory_items_customer_id_created_at", "customer_id", "created_at", "id"),
+        Index("ix_memory_items_expires_at_active", "expires_at", postgresql_where=text("status = 'active'")),
+        Index("ix_memory_items_deleted_at", "deleted_at", postgresql_where=text("status = 'deleted'")),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customers.id", ondelete="CASCADE"), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="active")
+    category: Mapped[str] = mapped_column(Text, nullable=False)
+    key: Mapped[str | None] = mapped_column(Text)
+    value: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(Text, nullable=False)      # provenance: who stated it, never inferred
+    source_ref: Mapped[str | None] = mapped_column(Text)           # opaque pointer (e.g. a message id), never content
+    reason: Mapped[str | None] = mapped_column(Text)               # why it is remembered; schema only, nothing generates it
+    fingerprint: Mapped[str | None] = mapped_column(CHAR(64))      # SHA-256 of the canonical create request, for idempotency
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+    retention_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _created_at()
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RecommendationImpression(Base):
+    """Append-only provenance for a synthetic staging recommendation impression."""
+    __tablename__ = "recommendation_impressions"
+    __table_args__ = (
+        UniqueConstraint("customer_id", "request_id", "experiment_arm", "position", name="uq_recommendation_impressions_request_position"),
+        CheckConstraint("position >= 0", name="ck_recommendation_impressions_position_nonnegative"),
+        CheckConstraint("request_id ~ '^[A-Za-z0-9_-]{16,128}$'", name="ck_recommendation_impressions_request_id_format"),
+        CheckConstraint("experiment_arm IN ('control', 'treatment')", name="ck_recommendation_impressions_experiment_arm"),
+        CheckConstraint("char_length(context) BETWEEN 1 AND 64", name="ck_recommendation_impressions_context_length"),
+        CheckConstraint("char_length(feature_flag) BETWEEN 1 AND 64", name="ck_recommendation_impressions_feature_flag_length"),
+        CheckConstraint("preference_version >= 0 AND catalogue_revision >= 1", name="ck_recommendation_impressions_versions_nonnegative"),
+        Index("ix_recommendation_impressions_customer_created", "customer_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"))
+    recommendation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    product_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    variant_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    request_id: Mapped[str] = mapped_column(Text, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    context: Mapped[str] = mapped_column(Text, nullable=False)
+    feature_flag: Mapped[str] = mapped_column(Text, nullable=False)
+    experiment_arm: Mapped[str] = mapped_column(Text, nullable=False)
+    preference_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    catalogue_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    source_memory_ids: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    created_at: Mapped[datetime] = _created_at()
+
+
+class SemanticEmbedding(Base):
+    """One vector per (product, provider, model, representation version). Fresh = content_hash equals the current
+    fingerprint of the product's public text; product_revision records the revision it was read at."""
+    __tablename__ = "semantic_embeddings"
+    __table_args__ = (
+        CheckConstraint("content_hash ~ '^[0-9a-f]{64}$'", name="content_hash_format"),
+        CheckConstraint("product_revision >= 1", name="revision_positive"),
+        CheckConstraint("dimensions >= 1 AND vector_dims(embedding) = dimensions", name="dimensions_match"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    dimensions: Mapped[int] = mapped_column(Integer, nullable=False)
+    representation_version: Mapped[str] = mapped_column(Text, nullable=False)
+    content_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    product_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    embedding: Mapped[list[float]] = mapped_column(Vector(), nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+# Explicit short name: the four-column unique constraint name would exceed PostgreSQL's 63 characters.
+Index("ix_semantic_embeddings_target", SemanticEmbedding.product_id, SemanticEmbedding.provider, SemanticEmbedding.model,
+      SemanticEmbedding.representation_version, unique=True)
+
+
+class SemanticEmbeddingJob(Base):
+    """Backfill work item, one reusable row per embedding target. Same lease/retry/cancel contract as ingestion_jobs."""
+    __tablename__ = "semantic_embedding_jobs"
+    __table_args__ = (
+        CheckConstraint(_in("status", JOB_STATUSES), name="status"),
+        CheckConstraint("attempts >= 0 AND max_attempts >= 1 AND attempts <= max_attempts", name="attempts_bounded"),
+        CheckConstraint(
+            "status <> 'running' OR (lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL)",
+            name="lease_present_while_running",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    representation_version: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="queued")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="3")
+    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    lease_owner: Mapped[str | None] = mapped_column(Text)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    result: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+Index("ix_semantic_embedding_jobs_target", SemanticEmbeddingJob.product_id, SemanticEmbeddingJob.provider, SemanticEmbeddingJob.model,
+      SemanticEmbeddingJob.representation_version, unique=True)
+Index("ix_semantic_embedding_jobs_claimable", SemanticEmbeddingJob.available_at,
+      postgresql_where=text("status IN ('queued', 'retrying') AND NOT cancel_requested"))
+Index("ix_semantic_embedding_jobs_running_lease", SemanticEmbeddingJob.lease_expires_at, postgresql_where=text("status = 'running'"))
 
 
 class EnrichmentSuggestion(Base):
