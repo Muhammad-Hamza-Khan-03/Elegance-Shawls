@@ -19,6 +19,11 @@ describe('filterAndSortProducts', () => {
     expect(filterAndSortProducts(products, { query: 'SILK', category: 'all', sort: 'newest' }).map((item) => item.id)).toEqual(['2']);
   });
 
+  it('finds products by the colour of any of their options', () => {
+    const withColours = [...products, product({ id: '4', name: 'Wedding Shawl', slug: 'wedding-shawl', description: 'Embroidered', variants: [{ id: 'v1', color: 'Maroon', size: 'Free Size', stock: 1, price: 3000 }] })];
+    expect(filterAndSortProducts(withColours, { query: 'maroon', category: 'all', sort: 'newest' }).map((item) => item.id)).toEqual(['4']);
+  });
+
   it('filters by category and sorts without mutating the source list', () => {
     const result = filterAndSortProducts(products, { query: '', category: 'shawls', sort: 'price_asc' });
     expect(result.map((item) => item.id)).toEqual(['1']);

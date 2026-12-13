@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { MessageCircle, Minus, Plus, Trash2 } from 'lucide-react';
+import { WovenSwatch } from '@/components/brand/WovenSwatch';
 import { useCart } from '@/components/cart/CartProvider';
 import { api } from '@/lib/api';
 import { CART_VERIFICATION_TTL_MS, CartIssue, CartItem, buildCartCheckoutUrl, getCartSummary, reconcileCartItems } from '@/lib/cart';
@@ -96,76 +96,59 @@ export const CartPage = () => {
     }
   })() : null;
 
+  const notice = 'rounded-2xl px-4 py-3 text-sm leading-6';
+
   return (
-    <main id="main-content" className="min-h-screen bg-[#fbf7f0] px-6 py-12 text-[#2f241f]">
-      <section className="mx-auto max-w-6xl space-y-10">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <Link href="/products" className="text-sm font-medium text-[#9a6b3f] hover:underline">← Back to collection</Link>
-            <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">Your cart</h1>
-            <p className="mt-3 max-w-2xl leading-7 text-[#6f625a]">
-              Keep more than one shawl or stole in the same shared cart, then adjust quantities before sending your order enquiry.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-[#e7dac8] bg-white/80 px-5 py-4 text-sm text-[#6f625a]">
-            <p className="font-semibold text-[#2f241f]">{summary.itemCount} item{summary.itemCount === 1 ? '' : 's'}</p>
-            <p>{formatCurrency(summary.subtotal, summary.currency)}</p>
-          </div>
+    <main id="main-content" className="min-h-screen px-5 pb-16 pt-10 sm:px-8 sm:pt-14">
+      <section className="mx-auto max-w-[76rem]">
+        <nav aria-label="Breadcrumb" className="text-sm text-muted-ink"><Link href="/products" className="hover:text-ink">Collection</Link><span aria-hidden="true" className="mx-2">/</span><span aria-current="page">Cart</span></nav>
+        <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
+          <h1 className="font-heading text-[clamp(3rem,6.5vw,5.5rem)] leading-[0.95] tracking-[-0.03em] text-ink">Your cart</h1>
+          {hydrated && items.length > 0 ? <p className="text-[15px] text-muted-ink">{summary.itemCount} item{summary.itemCount === 1 ? '' : 's'}, {formatCurrency(summary.subtotal, summary.currency)}</p> : null}
         </div>
 
         {issues.length > 0 && (
-          <div role="alert" className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-            <p className="font-semibold">Your cart was updated to match current availability and prices:</p>
+          <div role="alert" className="mt-8 space-y-3 rounded-2xl border border-[#e2b65c] bg-[#fbf1dc] p-5 text-sm text-[#5c4210]">
+            <p className="font-semibold">We updated your cart to match current stock and prices:</p>
             <ul className="list-disc space-y-1 pl-5">
               {issues.map((issue, index) => <li key={`${issue.lineId}-${index}`}>{issue.message}</li>)}
             </ul>
-            <Button type="button" variant="outline" className="w-full rounded-full border-amber-400 bg-white" onClick={acknowledge}>
+            <button type="button" className="btn-secondary w-full rounded-full border-[#c89a3e] bg-paper py-2.5 sm:w-auto" onClick={acknowledge}>
               {items.length ? 'Continue with updated cart' : 'Dismiss'}
-            </Button>
+            </button>
           </div>
         )}
+
         {!hydrated ? (
-          <div className="rounded-3xl border border-[#e7dac8] bg-white/70 p-10 text-center text-[#6f625a]">Loading your saved cart…</div>
+          <p role="status" className="py-20 text-center text-muted-ink">Loading your saved cart…</p>
         ) : items.length === 0 ? (
-          <div className="rounded-3xl border border-[#e7dac8] bg-white/70 p-10 text-center">
-            <ShoppingBag className="mx-auto h-10 w-10 text-[#9a6b3f]" />
-            <h2 className="mt-4 text-2xl font-semibold">Your cart is empty</h2>
-            <p className="mt-3 text-[#6f625a]">Browse the collection and add one or more products to keep them together here.</p>
-            <Button asChild className="mt-6 rounded-full bg-[#2f241f] px-6 py-3 font-semibold text-white hover:bg-[#4a382f]">
-              <Link href="/products">Browse products</Link>
-            </Button>
+          <div className="mx-auto max-w-md py-20 text-center">
+            <WovenSwatch pattern="shawls" rows={8} thread={7} fringe={18} className="mx-auto h-24 w-40" />
+            <h2 className="mt-8 font-heading text-3xl">Your cart is empty</h2>
+            <p className="mt-3 leading-7 text-muted-ink">Add one or more pieces from the collection. They stay here, on this device, until you send your order.</p>
+            <Link href="/products" className="btn-primary mt-7 rounded-full px-7">Browse products</Link>
           </div>
         ) : (
-          <div className="grid gap-8 lg:grid-cols-[1.3fr_0.7fr]">
-            <div className="space-y-4">
+          <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:gap-14">
+            <ul className="divide-y divide-line border-y border-line lg:col-span-7">
               {items.map((item) => (
-                <article key={item.lineId} className="grid gap-5 rounded-3xl border border-[#e7dac8] bg-white/80 p-5 shadow-sm sm:grid-cols-[140px_1fr]">
-                  <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-[#efe5d5]">
-                    <Image src={item.product.images[0]} alt={item.product.name} fill sizes="140px" className="object-cover" />
-                  </div>
-                  <div className="space-y-4">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#9a6b3f]">{item.product.category}</p>
-                        <h2 className="mt-1 text-2xl font-semibold">{item.product.name}</h2>
-                        <p className="mt-1 text-sm text-[#6f625a]">{item.variant.color} · {item.variant.size}</p>
+                <li key={item.lineId} className="grid grid-cols-[6rem_1fr] gap-5 py-6 sm:grid-cols-[8rem_1fr]">
+                  <Link href={`/product/${item.product.slug}`} className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-fold">
+                    <Image src={item.variant.image_url || item.product.images[0]} alt={item.product.name} fill sizes="128px" className="object-cover" />
+                  </Link>
+                  <article className="flex min-w-0 flex-col">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <h2 className="text-lg font-semibold leading-snug text-ink"><Link href={`/product/${item.product.slug}`} className="hover:underline hover:decoration-madder hover:underline-offset-4">{item.product.name}</Link></h2>
+                        <p className="mt-1 text-sm text-muted-ink">{item.variant.color}, {item.variant.size}</p>
+                        <p className="mt-1 text-sm tabular-nums text-muted-ink">{formatCurrency(item.variant.price, item.product.currency)} each, {item.variant.stock} available</p>
                       </div>
-                      <button type="button" onClick={() => removeItem(item.lineId)} className="inline-flex items-center gap-2 text-sm font-semibold text-red-700 hover:underline">
-                        <Trash2 className="h-4 w-4" />
-                        Remove
-                      </button>
+                      <p className="shrink-0 font-semibold tabular-nums text-ink">{formatCurrency(item.variant.price * item.quantity, item.product.currency)}</p>
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-4 text-sm">
-                      <span className="font-semibold">{formatCurrency(item.variant.price, item.product.currency)}</span>
-                      <span className="text-[#6f625a]">{item.variant.stock} available</span>
-                      <span className="text-[#6f625a]">Line total: {formatCurrency(item.variant.price * item.quantity, item.product.currency)}</span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3">
-                      <div className="flex items-center overflow-hidden rounded-full border border-[#e7dac8] bg-[#fbf7f0]">
-                        <button type="button" aria-label={`Decrease ${item.product.name} quantity`} onClick={() => decrementItem(item.lineId)} disabled={item.quantity <= 1} className="p-3 disabled:opacity-35">
-                          <Minus className="h-4 w-4" />
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4">
+                      <div className="stepper rounded-full [&_button]:rounded-full">
+                        <button type="button" aria-label={`Decrease ${item.product.name} quantity`} onClick={() => decrementItem(item.lineId)} disabled={item.quantity <= 1}>
+                          <Minus className="size-4" />
                         </button>
                         <input
                           aria-label={`Quantity for ${item.product.name}`}
@@ -174,49 +157,61 @@ export const CartPage = () => {
                           max={item.variant.stock}
                           value={item.quantity}
                           onChange={(event) => setItemQuantity(item.lineId, Number(event.target.value))}
-                          className="w-16 bg-transparent text-center font-semibold outline-none"
                         />
-                        <button type="button" aria-label={`Increase ${item.product.name} quantity`} onClick={() => incrementItem(item.lineId)} disabled={item.quantity >= item.variant.stock} className="p-3 disabled:opacity-35">
-                          <Plus className="h-4 w-4" />
+                        <button type="button" aria-label={`Increase ${item.product.name} quantity`} onClick={() => incrementItem(item.lineId)} disabled={item.quantity >= item.variant.stock}>
+                          <Plus className="size-4" />
                         </button>
                       </div>
-                      <p className="text-xs leading-6 text-[#6f625a]">Quantity is capped at the available stock for the chosen option.</p>
+                      <button type="button" onClick={() => removeItem(item.lineId)} className="-mr-2 inline-flex items-center gap-1.5 rounded-md px-2 py-2 text-sm font-medium text-muted-ink transition-colors hover:text-madder">
+                        <Trash2 className="size-4" aria-hidden="true" strokeWidth={1.75} />
+                        Remove
+                      </button>
                     </div>
-                  </div>
-                </article>
+                  </article>
+                </li>
               ))}
-            </div>
+            </ul>
 
-            <aside className="space-y-4 rounded-3xl border border-[#e7dac8] bg-white/80 p-6 shadow-sm lg:sticky lg:top-24 lg:self-start">
-              <h2 className="text-2xl font-semibold">Summary</h2>
-              <div className="space-y-2 text-sm text-[#6f625a]">
-                <div className="flex items-center justify-between"><span>Products</span><span>{summary.itemCount}</span></div>
-                <div className="flex items-center justify-between"><span>Subtotal</span><strong className="text-[#2f241f]">{formatCurrency(summary.subtotal, summary.currency)}</strong></div>
-              </div>
-              <div className="rounded-2xl bg-[#fbf7f0] p-4 text-sm text-[#6f625a]">
-                This cart is saved in your browser so it survives a refresh on the same device.
-              </div>
-              {verification.status === 'error' && (
-                <div role="alert" className="space-y-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-                  <p>We could not confirm current availability and prices. Check your connection and try again.</p>
-                  <Button type="button" variant="outline" className="w-full rounded-full bg-white" onClick={() => void verify()}>Check again</Button>
+            <aside aria-labelledby="summary-heading" className="lg:col-span-5 lg:sticky lg:top-32 lg:self-start">
+              <div className="rounded-[1.75rem] bg-paper p-6 ring-1 ring-line sm:p-8">
+                <h2 id="summary-heading" className="font-heading text-2xl text-ink">Summary</h2>
+                <dl className="mt-5 space-y-3 text-[15px]">
+                  <div className="flex justify-between"><dt className="text-muted-ink">Items</dt><dd className="tabular-nums">{summary.itemCount}</dd></div>
+                  <div className="flex justify-between"><dt className="text-muted-ink">Delivery</dt><dd className="text-muted-ink">Confirmed on WhatsApp</dd></div>
+                  <div className="flex justify-between border-t border-line pt-3 text-lg"><dt className="font-semibold">Subtotal</dt><dd className="font-semibold tabular-nums">{formatCurrency(summary.subtotal, summary.currency)}</dd></div>
+                </dl>
+
+                <div className="mt-6 space-y-3">
+                  {verification.status === 'error' && (
+                    <div role="alert" className={`${notice} space-y-3 bg-madder-soft text-madder`}>
+                      <p>We could not check current stock and prices. Check your connection and try again.</p>
+                      <button type="button" className="btn-secondary w-full rounded-full bg-paper py-2.5" onClick={() => void verify()}>Check again</button>
+                    </div>
+                  )}
+                  {handoff.error && <p role="alert" className={`${notice} bg-madder-soft text-madder`}>{handoff.error}</p>}
+                  {!checkoutUrl ? (
+                    <button type="button" disabled className="btn-primary w-full rounded-full py-4">WhatsApp unavailable</button>
+                  ) : verification.status !== 'verified' || issues.length > 0 ? (
+                    <button type="button" disabled className="btn-primary w-full rounded-full py-4">
+                      {verification.status === 'checking' ? 'Checking availability…' : issues.length > 0 ? 'Review cart changes' : 'Availability not confirmed'}
+                    </button>
+                  ) : (
+                    <button type="button" disabled={handoff.busy} onClick={() => void onCheckoutClick()} className="btn-primary w-full rounded-full py-4 text-base">
+                      {handoff.busy ? 'Creating your enquiry reference…' : <><MessageCircle className="size-[19px]" aria-hidden="true" strokeWidth={1.9} />Send cart on WhatsApp</>}
+                    </button>
+                  )}
                 </div>
-              )}
-              {handoff.error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{handoff.error}</p>}
-              {!checkoutUrl ? (
-                <Button disabled className="w-full rounded-full bg-[#8b817c] px-6 py-3 font-semibold text-white">WhatsApp unavailable</Button>
-              ) : verification.status !== 'verified' || issues.length > 0 ? (
-                <Button disabled className="w-full rounded-full bg-[#8b817c] px-6 py-3 font-semibold text-white">
-                  {verification.status === 'checking' ? 'Checking availability…' : issues.length > 0 ? 'Review cart changes' : 'Availability not confirmed'}
-                </Button>
-              ) : (
-                <Button type="button" disabled={handoff.busy} onClick={() => void onCheckoutClick()} className="w-full rounded-full bg-[#2f241f] px-6 py-3 font-semibold text-white hover:bg-[#4a382f]">
-                  {handoff.busy ? 'Creating your enquiry reference…' : 'Send cart on WhatsApp'}
-                </Button>
-              )}
-              <Button variant="outline" className="w-full rounded-full border-[#d8c8b4] bg-transparent px-6 py-3 font-semibold" onClick={clearCart}>
-                Clear cart
-              </Button>
+
+                <ol className="mt-6 space-y-2 text-sm leading-6 text-muted-ink">
+                  <li><span className="font-semibold text-ink">1.</span> We check stock and prices, then give your order a reference.</li>
+                  <li><span className="font-semibold text-ink">2.</span> WhatsApp opens with your cart written out. Press send.</li>
+                  <li><span className="font-semibold text-ink">3.</span> We reply to confirm delivery and payment.</li>
+                </ol>
+              </div>
+              <div className="mt-4 flex items-center justify-between gap-4 px-1 text-sm text-muted-ink">
+                <p>Saved on this device.</p>
+                <button type="button" onClick={clearCart} className="font-medium underline decoration-line underline-offset-4 hover:text-madder hover:decoration-madder">Clear cart</button>
+              </div>
             </aside>
           </div>
         )}

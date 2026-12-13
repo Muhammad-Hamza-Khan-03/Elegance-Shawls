@@ -13,7 +13,7 @@ test('customer can browse, search and filter the collection', async ({ page }) =
   await expect(page.getByRole('navigation', { name: 'Product pages' })).toBeVisible();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByText('Page 2 of 2')).toBeVisible();
-  await page.getByLabel('Category').selectOption('shawls');
+  await page.getByRole('radiogroup', { name: 'Category' }).getByRole('radio', { name: 'Shawls' }).click();
   await expect(page.getByText('1 product found')).toBeVisible();
 });
 

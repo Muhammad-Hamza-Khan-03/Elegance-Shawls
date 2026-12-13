@@ -6,7 +6,7 @@ export const contentType = 'image/png';
 
 export default function OpenGraphImage() {
   return new ImageResponse(
-    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#2f241f', color: '#fbf7f0', position: 'relative' }}>
+    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1f2a55', color: '#f4f3ef', position: 'relative' }}>
       <div style={{ position: 'absolute', width: 430, height: 430, borderRadius: 999, right: -80, top: -130, border: '70px solid rgba(201,154,103,.22)' }} />
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
         <div style={{ color: '#d8b994', fontSize: 26, letterSpacing: 10, textTransform: 'uppercase' }}>Elegance Shawls</div>

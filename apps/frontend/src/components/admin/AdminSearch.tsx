@@ -59,7 +59,7 @@ export const AdminSearch = () => {
 
   return (
     <div ref={box} className="relative w-full max-w-md">
-      <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9a6b3f]" />
+      <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-madder" />
       <input
         type="search"
         aria-label="Search products"
@@ -71,19 +71,19 @@ export const AdminSearch = () => {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
-        className="w-full rounded-full border border-[#d8c8b4] bg-white py-2.5 pl-11 pr-4 text-sm outline-none focus:border-[#9a6b3f]"
+        className="w-full rounded-full border border-line bg-white py-2.5 pl-11 pr-4 text-sm outline-none focus:border-madder"
       />
       {open && state !== 'idle' ? (
-        <ul role="listbox" className="absolute z-20 mt-2 max-h-96 w-full overflow-auto rounded-2xl border border-[#e7dac8] bg-white p-2 shadow-lg">
-          {state === 'loading' ? <li className="px-3 py-2 text-sm text-[#6f625a]">Searching…</li> : null}
+        <ul role="listbox" className="absolute z-20 mt-2 max-h-96 w-full overflow-auto rounded-2xl border border-line bg-white p-2 shadow-lg">
+          {state === 'loading' ? <li className="px-3 py-2 text-sm text-muted-ink">Searching…</li> : null}
           {state === 'error' ? <li className="px-3 py-2 text-sm text-red-700">Search is unavailable right now.</li> : null}
-          {state === 'done' && hits.length === 0 ? <li className="px-3 py-2 text-sm text-[#6f625a]">No published products match.</li> : null}
+          {state === 'done' && hits.length === 0 ? <li className="px-3 py-2 text-sm text-muted-ink">No published products match.</li> : null}
           {state === 'done'
             ? hits.map(({ product }) => (
                 <li key={product._id} role="option" aria-selected={false}>
                   <button type="button" onClick={() => pick(product._id)} className="w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-[#f4ebe0]">
                     <span className="font-medium">{product.name}</span>
-                    {product.category ? <span className="ml-2 text-xs uppercase tracking-wider text-[#9a6b3f]">{product.category}</span> : null}
+                    {product.category ? <span className="ml-2 text-xs uppercase tracking-wider text-madder">{product.category}</span> : null}
                   </button>
                 </li>
               ))

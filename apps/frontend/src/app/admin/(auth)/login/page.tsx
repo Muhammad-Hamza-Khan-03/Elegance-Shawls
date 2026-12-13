@@ -16,12 +16,12 @@ export default async function AdminLoginPage() {
   }
 
   return (
-    <main id="main-content" className="min-h-screen bg-[#fbf7f0] px-6 py-16 text-[#2f241f]">
+    <main id="main-content" className="min-h-screen bg-cotton px-6 py-16 text-ink">
       <div className="mx-auto grid min-h-[calc(100vh-8rem)] max-w-6xl items-center gap-10 lg:grid-cols-[1.1fr_0.9fr]">
         <section className="max-w-2xl">
-          <p className="text-xs font-bold uppercase tracking-[0.35em] text-[#9a6b3f]">Quill Panel</p>
+          <p className="text-xs font-bold uppercase tracking-[0.35em] text-madder">Quill Panel</p>
           <h1 className="font-heading mt-4 text-5xl font-semibold tracking-tight sm:text-6xl">Authenticated admin access</h1>
-          <p className="mt-6 max-w-xl text-lg leading-8 text-[#6f625a]">
+          <p className="mt-6 max-w-xl text-lg leading-8 text-muted-ink">
             Sign in with your individual admin account to reach the dashboard shell and navigate to product and order management.
           </p>
           <ul className="mt-8 space-y-3 text-sm leading-6 text-[#5f4f44]">
@@ -31,10 +31,10 @@ export default async function AdminLoginPage() {
           </ul>
         </section>
 
-        <section className="rounded-[2rem] border border-[#e7dac8] bg-white p-8 shadow-sm sm:p-10">
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#9a6b3f]">Sign in</p>
+        <section className="rounded-[2rem] border border-line bg-white p-8 shadow-sm sm:p-10">
+          <p className="text-xs font-bold uppercase tracking-[0.3em] text-madder">Sign in</p>
           <h2 className="font-heading mt-3 text-3xl font-semibold">Welcome back</h2>
-          <p className="mt-3 text-sm leading-6 text-[#6f625a]">Use the email and password of your admin account. Ask an owner if you need one.</p>
+          <p className="mt-3 text-sm leading-6 text-muted-ink">Use the email and password of your admin account. Ask an owner if you need one.</p>
           <div className="mt-8">
             <AdminLoginForm />
           </div>

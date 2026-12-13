@@ -18,23 +18,23 @@ export const renderInline = (text: string): ReactNode[] => {
 };
 
 const SIZES = {
-  sm: { root: 'space-y-3 text-sm leading-6', h2: 'pt-2 text-base font-semibold', h3: 'pt-1 text-sm font-semibold text-[#9a6b3f]' },
-  md: { root: 'space-y-4 text-base leading-8', h2: 'pt-4 font-heading text-2xl font-semibold', h3: 'pt-2 text-base font-semibold text-[#9a6b3f]' },
+  sm: { root: 'space-y-3 text-sm leading-6', h2: 'pt-2 text-base font-semibold', h3: 'pt-1 text-sm font-semibold text-madder' },
+  md: { root: 'space-y-4 text-base leading-8', h2: 'pt-4 font-heading text-2xl font-semibold', h3: 'pt-2 text-base font-semibold text-madder' },
 } as const;
 
 export const MarkdownText = ({ text, className = '', size = 'sm' }: { text: string; className?: string; size?: keyof typeof SIZES }) => (
-  <div className={`${SIZES[size].root} text-[#3b302a] ${className}`} data-testid="markdown">
+  <div className={`${SIZES[size].root} text-ink ${className}`} data-testid="markdown">
     {parseMarkdown(text).map((block, index) => {
       if (block.type === 'heading') {
         return block.level === 2 ? (
-          <h4 key={index} className={`${SIZES[size].h2} text-[#2f241f]`}>{renderInline(block.text)}</h4>
+          <h4 key={index} className={`${SIZES[size].h2} text-ink`}>{renderInline(block.text)}</h4>
         ) : (
           <h5 key={index} className={SIZES[size].h3}>{renderInline(block.text)}</h5>
         );
       }
       if (block.type === 'list') {
         return (
-          <ul key={index} className="list-disc space-y-1 pl-5 marker:text-[#c9a577]">
+          <ul key={index} className="list-disc space-y-1 pl-5 marker:text-line">
             {block.items.map((item, i) => <li key={i}>{renderInline(item)}</li>)}
           </ul>
         );

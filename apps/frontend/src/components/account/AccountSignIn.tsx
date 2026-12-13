@@ -65,8 +65,8 @@ export function AccountSignIn() {
       {state === 'in' && (
         <div className="space-y-3">
           <p role="status">You are signed in.</p>
-          <Link href="/memory" className="underline">Manage what the assistant remembers</Link>
-          <div><button type="button" onClick={signOut} className="rounded border px-3 py-1 text-sm">Sign out</button></div>
+          <Link href="/memory" className="link-quiet">Manage what the assistant remembers</Link>
+          <div><button type="button" onClick={signOut} className="btn-secondary px-4 py-2 text-sm">Sign out</button></div>
         </div>
       )}
     </div>

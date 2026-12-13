@@ -22,9 +22,9 @@ const ERROR_TEXT: Record<string, string> = {
 };
 const REJECTED_TEXT = 'This suggestion was not accepted, so nothing was done.';
 const MEMORY_LABEL: Record<string, string> = { favourite_colour: 'favourite colour', budget_max_pkr: 'budget (PKR, at most)', preferred_category: 'preferred category' };
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a6b3f]';
-const PRIMARY = `rounded-full bg-[#2f241f] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60 ${FOCUS}`;
-const OUTLINE = `rounded-full border border-[#c9a577] px-3 py-1.5 text-xs text-[#2f241f] ${FOCUS}`;
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-madder';
+const PRIMARY = `rounded-full bg-ink px-3 py-1.5 text-xs font-medium text-white disabled:opacity-60 ${FOCUS}`;
+const OUTLINE = `rounded-full border border-line px-3 py-1.5 text-xs text-ink ${FOCUS}`;
 const money = (currency: string | null, price: number | null) => (price === null ? '' : `${currency ?? 'PKR'} ${price}`);
 
 // A product the assistant found. Its button is the server-checked add-to-cart suggestion for exactly this product: pressing "Yes, add"
@@ -37,14 +37,14 @@ function ProductCard({ product, proposal, sessionId }: { product: ProductEvent; 
   const detail = [product.color, money(product.currency, price)].filter(Boolean).join(' · ');
   const done = result?.kind === 'done';
   return (
-    <li className="flex gap-3 rounded-xl border border-[#e5d4bf] bg-white p-3" data-testid="assistant-product-card">
+    <li className="flex gap-3 rounded-xl border border-line bg-white p-3" data-testid="assistant-product-card">
       {product.image ? <Image src={product.image} alt="" width={64} height={80} className="h-20 w-16 shrink-0 rounded-lg object-cover" unoptimized /> : null}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-[#2f241f]" dir="auto" data-testid="product">{product.name}</p>
-        <p className="text-xs text-[#6f5a4c]">{detail || ' '}</p>
+        <p className="truncate text-sm font-semibold text-ink" dir="auto" data-testid="product">{product.name}</p>
+        <p className="text-xs text-muted-ink">{detail || ' '}</p>
         {proposal && confirming && !done ? (
           <div role="group" aria-label={`Confirm adding ${product.name}`} className="mt-2 space-y-2">
-            <p className="text-xs text-[#3b302a]">Add 1 × {product.name}{product.color ? ` (${product.color})` : ''} to your cart?</p>
+            <p className="text-xs text-ink">Add 1 × {product.name}{product.color ? ` (${product.color})` : ''} to your cart?</p>
             <div className="flex gap-2">
               <button type="button" disabled={busy} onClick={() => { setConfirming(false); void confirm(); }} className={PRIMARY}>Yes, add</button>
               <button type="button" onClick={() => setConfirming(false)} className={OUTLINE}>Cancel</button>
@@ -55,12 +55,12 @@ function ProductCard({ product, proposal, sessionId }: { product: ProductEvent; 
             {product.slug ? <Link href={`/product/${product.slug}`} className={OUTLINE}>View product</Link> : null}
             {done ? (
               <>
-                <span className="inline-flex items-center gap-1 px-1 py-1.5 text-xs text-[#2f241f]" role="status" data-testid="action-done"><Check className="size-3" aria-hidden /> {result.text}</span>
+                <span className="inline-flex items-center gap-1 px-1 py-1.5 text-xs text-ink" role="status" data-testid="action-done"><Check className="size-3" aria-hidden /> {result.text}</span>
                 <Link href="/cart" className={PRIMARY}>Go to cart</Link>
               </>
             ) : proposal ? (
               <button type="button" disabled={busy} onClick={() => setConfirming(true)} className={`inline-flex items-center gap-1 ${PRIMARY}`}><Plus className="size-3" aria-hidden /> {busy ? 'Adding…' : 'Add to cart'}</button>
-            ) : <span className="text-xs text-[#6f5a4c]">{product.in_stock === false ? 'Sold out' : 'Not available to add right now'}</span>}
+            ) : <span className="text-xs text-muted-ink">{product.in_stock === false ? 'Sold out' : 'Not available to add right now'}</span>}
           </div>
         )}
         {result?.kind === 'failed' ? <p role="alert" data-testid="action-failed" className="mt-2 text-xs text-red-900">{result.text}</p> : null}
@@ -74,7 +74,7 @@ function ConfirmBlock({ item, sessionId, summary }: { item: Proposal; sessionId:
   const { busy, result, confirm } = useConfirmedAction(item, sessionId);
   const label = item.action_type === 'add_to_cart' ? 'Confirm: add to cart' : 'Confirm: start WhatsApp enquiry';
   return (
-    <div data-testid="confirm-action" className="space-y-2 rounded-xl border border-[#e5d4bf] bg-white p-3 text-sm">
+    <div data-testid="confirm-action" className="space-y-2 rounded-xl border border-line bg-white p-3 text-sm">
       <p>{summary}</p>
       {result?.kind !== 'done' && <button type="button" onClick={() => void confirm()} disabled={busy} className={PRIMARY}>{busy ? 'Working…' : label}</button>}
       {result?.kind === 'failed' && <p role="alert" data-testid="action-failed" className="text-xs text-red-900">{result.text}</p>}
@@ -103,7 +103,7 @@ function RememberCard({ item }: { item: Suggestion }) {
   }
   if (state.kind === 'dismissed') return null;
   return (
-    <div data-testid="remember-card" className="space-y-2 rounded-xl border border-dashed border-[#c9a577] bg-[#f3e9dc] p-3 text-sm">
+    <div data-testid="remember-card" className="space-y-2 rounded-xl border border-dashed border-line bg-fold p-3 text-sm">
       <p>Remember your {MEMORY_LABEL[item.key]}: <strong dir="auto">{item.value}</strong>?</p>
       {state.kind === 'saved' ? <p role="status" className="text-xs">Saved. You can review it on the <Link href="/memory" className="underline">memory page</Link>.</p> : (
         <div className="flex gap-2">
@@ -135,7 +135,7 @@ export function AssistantTurn({ state, onRetry }: { state: ChatState; onRetry?: 
   };
   return (
     <div className="space-y-2" data-testid="assistant-message" aria-live="polite">
-      {text ? <div dir="auto" className="max-w-[92%] break-words rounded-2xl rounded-es-sm border border-[#e5d4bf] bg-white px-3 py-2"><MarkdownText text={text} /></div> : null}
+      {text ? <div dir="auto" className="max-w-[92%] break-words rounded-2xl rounded-es-sm border border-line bg-white px-3 py-2"><MarkdownText text={text} /></div> : null}
       {products.length ? (
         <ul className="space-y-2" aria-label="Recommended products">
           {products.map((i) => <ProductCard key={i.seq} product={i.product} proposal={tied.get(i.product.product_id)} sessionId={state.meta?.session_id ?? ''} />)}
@@ -143,7 +143,7 @@ export function AssistantTurn({ state, onRetry }: { state: ChatState; onRetry?: 
       ) : null}
       {standalone.map((p) => (
         <div key={p.seq}>
-          <p data-testid="proposal" data-outcome={p.decision.outcome} className="text-xs text-[#6f5a4c]">
+          <p data-testid="proposal" data-outcome={p.decision.outcome} className="text-xs text-muted-ink">
             {p.decision.outcome === 'validated' ? 'Suggested (nothing has been done yet).' : REJECTED_TEXT}
           </p>
           {believed(p) && state.meta ? <ConfirmBlock item={p} sessionId={state.meta.session_id} summary={summarise(p)} /> : null}
@@ -231,13 +231,13 @@ export default function AssistantPanel({ open, onClose }: { open: boolean; onClo
       aria-label="Elegance Shawls shopping assistant"
       hidden={!open}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#fbf7f2] text-[#2f241f] motion-safe:animate-in motion-safe:fade-in sm:inset-auto sm:bottom-24 sm:end-5 sm:h-[640px] sm:max-h-[calc(100vh-7rem)] sm:w-[400px] sm:rounded-2xl sm:border sm:border-[#e5d4bf] sm:shadow-2xl"
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-cotton text-ink motion-safe:animate-in motion-safe:fade-in sm:inset-auto sm:bottom-24 sm:end-5 sm:h-[640px] sm:max-h-[calc(100vh-7rem)] sm:w-[400px] sm:rounded-lg sm:border sm:border-line sm:shadow-[0_30px_70px_-25px_rgba(31,42,85,0.55)] motion-safe:sm:slide-in-from-bottom-3"
     >
-      <header className="flex items-center gap-2 border-b border-[#e5d4bf] bg-[#2f241f] px-4 py-3 text-white">
-        <Sparkles className="size-4 text-[#c9a577]" aria-hidden />
+      <header className="flex items-center gap-2 border-b border-line bg-ink px-4 py-3 text-white">
+        <Sparkles className="size-4 text-[#e8a9ae]" aria-hidden />
         <div className="min-w-0 flex-1">
           <h2 className="font-heading text-base leading-tight">Shopping concierge</h2>
-          <p className="text-xs text-[#e5d4bf]">Ask in English, Roman Urdu or Urdu</p>
+          <p className="text-xs text-white/70">Ask in English, Roman Urdu or Urdu</p>
         </div>
         <button type="button" onClick={newChat} aria-label="New chat" className="rounded-full p-2 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"><SquarePen className="size-4" aria-hidden /></button>
         <button type="button" onClick={onClose} aria-label="Close assistant" className="rounded-full p-2 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"><X className="size-4" aria-hidden /></button>
@@ -247,10 +247,10 @@ export default function AssistantPanel({ open, onClose }: { open: boolean; onClo
         {turns.length === 0 ? (
           <div className="space-y-4 py-6 text-center" data-testid="assistant-welcome">
             <h3 className="font-heading text-xl">Welcome to Elegance Shawls</h3>
-            <p className="text-sm text-[#6f5a4c]">Tell me what you are looking for and I will suggest pieces from the collection.</p>
+            <p className="text-sm text-muted-ink">Tell me what you are looking for and I will suggest pieces from the collection.</p>
             <div className="flex flex-col gap-2">
               {SUGGESTED_PROMPTS.map((prompt) => (
-                <button key={prompt} type="button" onClick={() => void send(prompt)} className={`rounded-full border border-[#c9a577] bg-white px-4 py-2 text-sm hover:bg-[#f3e9dc] ${FOCUS}`}>{prompt}</button>
+                <button key={prompt} type="button" onClick={() => void send(prompt)} className={`rounded-full border border-line bg-white px-4 py-2 text-sm hover:bg-fold ${FOCUS}`}>{prompt}</button>
               ))}
             </div>
           </div>
@@ -258,17 +258,17 @@ export default function AssistantPanel({ open, onClose }: { open: boolean; onClo
 
         {turns.map((turn, index) => (
           <div key={turn.id} className="space-y-3">
-            <div className="flex justify-end"><p dir="auto" className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-ee-sm bg-[#2f241f] px-3 py-2 text-sm text-white" data-testid="assistant-user-message">{turn.user}</p></div>
+            <div className="flex justify-end"><p dir="auto" className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-ee-sm bg-ink px-3 py-2 text-sm text-white" data-testid="assistant-user-message">{turn.user}</p></div>
             <AssistantTurn state={turn.state} onRetry={index === turns.length - 1 && !busy ? retry : undefined} />
           </div>
         ))}
 
-        {thinking ? <p className="text-sm text-[#6f5a4c] motion-safe:animate-pulse" role="status" data-testid="assistant-thinking">Choosing pieces for you…</p> : null}
+        {thinking ? <p className="text-sm text-muted-ink motion-safe:animate-pulse" role="status" data-testid="assistant-thinking">Choosing pieces for you…</p> : null}
         <div ref={endRef} />
       </div>
 
-      <form onSubmit={submit} className="border-t border-[#e5d4bf] bg-white p-3">
-        <div className="flex items-end gap-2 rounded-2xl border border-[#c9a577] bg-[#fbf7f2] p-2 focus-within:ring-2 focus-within:ring-[#9a6b3f]">
+      <form onSubmit={submit} className="border-t border-line bg-white p-3">
+        <div className="flex items-end gap-2 rounded-2xl border border-line bg-cotton p-2 focus-within:ring-2 focus-within:ring-madder">
           <label htmlFor="assistant-input" className="sr-only">Message the shopping assistant</label>
           <textarea
             id="assistant-input" ref={inputRef} dir="auto" rows={1} value={input} maxLength={500}
@@ -278,17 +278,17 @@ export default function AssistantPanel({ open, onClose }: { open: boolean; onClo
             className="max-h-28 min-h-9 flex-1 resize-none bg-transparent px-1 py-1.5 text-sm outline-none"
           />
           {Speech ? (
-            <button type="button" onClick={listen} disabled={listening || busy} aria-label="Speak your request" className={`rounded-full border border-[#c9a577] p-2 text-[#2f241f] disabled:opacity-40 ${FOCUS}`}>
+            <button type="button" onClick={listen} disabled={listening || busy} aria-label="Speak your request" className={`rounded-full border border-line p-2 text-ink disabled:opacity-40 ${FOCUS}`}>
               <Mic className={`size-4 ${listening ? 'motion-safe:animate-pulse text-red-700' : ''}`} aria-hidden />
             </button>
           ) : null}
           {busy ? (
-            <button type="button" onClick={() => abort.current?.abort()} aria-label="Stop response" className={`rounded-full bg-[#2f241f] p-2 text-white ${FOCUS}`}><Square className="size-4" aria-hidden /></button>
+            <button type="button" onClick={() => abort.current?.abort()} aria-label="Stop response" className={`rounded-full bg-ink p-2 text-white ${FOCUS}`}><Square className="size-4" aria-hidden /></button>
           ) : (
-            <button type="submit" disabled={!input.trim()} aria-label="Send message" className={`rounded-full bg-[#2f241f] p-2 text-white disabled:opacity-40 ${FOCUS}`}><Send className="size-4" aria-hidden /></button>
+            <button type="submit" disabled={!input.trim()} aria-label="Send message" className={`rounded-full bg-ink p-2 text-white disabled:opacity-40 ${FOCUS}`}><Send className="size-4" aria-hidden /></button>
           )}
         </div>
-        <p className="mt-2 text-center text-[11px] text-[#6f5a4c]">
+        <p className="mt-2 text-center text-[11px] text-muted-ink">
           {Speech ? 'Speaking uses your browser’s speech service; you can always type. ' : ''}Orders are confirmed through <Link href="/cart" className="underline">your cart and WhatsApp</Link>
         </p>
       </form>

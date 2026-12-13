@@ -8,18 +8,19 @@ import { absoluteUrl } from '@/lib/site';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Shop shawls and stoles', description: 'Search, filter and browse available shawls and stoles.', alternates: absoluteUrl('/products') ? { canonical: absoluteUrl('/products')! } : undefined };
 
-export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
-  const { category } = await searchParams;
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ category?: string; q?: string }> }) {
+  const { category, q } = await searchParams;
+  const initialQuery = typeof q === 'string' ? q.slice(0, 80) : '';
   const initialCategory: CatalogCategory = isProductCategory(category) ? category : 'all';
 
-  return <main id="main-content" className="min-h-screen bg-[#fbf7f0] px-6 py-12 text-[#2f241f]">
-    <section className="mx-auto max-w-6xl space-y-10">
-      <div>
-        <Link href="/" className="text-sm font-medium text-[#9a6b3f] hover:underline">← Back home</Link>
-        <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">Shop the collection</h1>
-        <p className="mt-3 max-w-2xl leading-7 text-[#6f625a]">Explore available shawls and stoles. Choose your preferred option on the product page and send your order enquiry through WhatsApp.</p>
+  return <main id="main-content" className="min-h-screen px-5 pb-16 pt-8 sm:px-8 sm:pt-12">
+    <section className="mx-auto max-w-[76rem]">
+      <nav aria-label="Breadcrumb" className="text-sm text-muted-ink"><Link href="/" className="hover:text-ink">Home</Link><span aria-hidden="true" className="mx-2">/</span><span aria-current="page">Collection</span></nav>
+      <div className="mb-8 mt-5 grid gap-5 lg:grid-cols-12 lg:items-end">
+        <h1 className="font-heading text-[clamp(3rem,6.5vw,5.5rem)] leading-[0.95] tracking-[-0.03em] text-ink lg:col-span-8">Shop the collection</h1>
+        <p className="max-w-sm text-[16px] leading-7 text-muted-ink lg:col-span-4 lg:justify-self-end">Choose a colour on any product page, then send your order to us on WhatsApp.</p>
       </div>
-      <ProductBrowser initialCategory={initialCategory} />
+      <ProductBrowser key={`${initialCategory}:${initialQuery}`} initialCategory={initialCategory} initialQuery={initialQuery} />
     </section>
   </main>;
 }

@@ -13,7 +13,7 @@ export const filterAndSortProducts = (products: Product[], filters: CatalogFilte
   const query = filters.query.trim().toLocaleLowerCase();
   const filtered = products.filter((product) => {
     const matchesCategory = filters.category === 'all' || product.category === filters.category;
-    const searchText = [product.name, product.description, product.material, product.type]
+    const searchText = [product.name, product.description, product.material, product.type, ...product.variants.map((variant) => variant.color)]
       .filter(Boolean)
       .join(' ')
       .toLocaleLowerCase();

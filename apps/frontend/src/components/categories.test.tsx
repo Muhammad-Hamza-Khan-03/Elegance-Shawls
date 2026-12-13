@@ -6,16 +6,14 @@ import { Navbar } from './layout/Navbar';
 import { Footer } from './layout/Footer';
 import { CartProvider } from './cart/CartProvider';
 
-const optionsOf = (html: string, selectId?: string) => {
-  const scope = selectId ? html.slice(html.indexOf(`id="${selectId}"`)) : html;
-  return [...scope.slice(0, scope.indexOf('</select>')).matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((m) => [m[1], m[2]]);
-};
-
 describe('Scarves category presentation', () => {
   it('offers Scarves in the catalogue filter beside Shawls and Stoles', () => {
     const html = renderToStaticMarkup(<CategoryFilter value="all" onChange={() => {}} />);
-    expect(optionsOf(html, 'category')).toEqual([
-      ['all', 'All products'], ['shawls', 'Shawls'], ['stoles', 'Stoles'], ['scarves', 'Scarves'],
+    expect(html).toContain('role="radiogroup"');
+    expect(html).toContain('aria-label="Category"');
+    const radios = [...html.matchAll(/role="radio" aria-checked="(true|false)" data-value="([^"]*)"[^>]*>.*?<span class="relative">([^<]*)<\/span>/g)].map((m) => [m[2], m[3], m[1]]);
+    expect(radios).toEqual([
+      ['all', 'All', 'true'], ['shawls', 'Shawls', 'false'], ['stoles', 'Stoles', 'false'], ['scarves', 'Scarves', 'false'],
     ]);
   });
 

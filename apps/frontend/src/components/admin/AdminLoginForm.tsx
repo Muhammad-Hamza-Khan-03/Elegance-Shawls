@@ -51,7 +51,7 @@ export const AdminLoginForm = () => {
           autoComplete="username"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-[#9a6b3f] focus:ring-2 focus:ring-[#d8b994]/60"
+          className="w-full rounded-2xl border border-line bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-madder focus:ring-2 focus:ring-[#d8b994]/60"
           required
         />
       </div>
@@ -66,7 +66,7 @@ export const AdminLoginForm = () => {
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="w-full rounded-2xl border border-[#d8c8b4] bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-[#9a6b3f] focus:ring-2 focus:ring-[#d8b994]/60"
+          className="w-full rounded-2xl border border-line bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-madder focus:ring-2 focus:ring-[#d8b994]/60"
           required
         />
       </div>
@@ -77,7 +77,7 @@ export const AdminLoginForm = () => {
         </p>
       ) : null}
 
-      <Button type="submit" className="w-full rounded-2xl bg-[#2f241f] py-6 text-sm font-semibold text-white hover:bg-[#4a382f]" disabled={loading}>
+      <Button type="submit" className="w-full rounded-2xl bg-ink py-6 text-sm font-semibold text-white hover:bg-ink-soft" disabled={loading}>
         {loading ? 'Signing in…' : 'Sign in'}
       </Button>
     </form>
