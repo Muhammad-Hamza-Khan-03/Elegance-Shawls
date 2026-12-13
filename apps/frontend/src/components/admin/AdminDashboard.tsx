@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Box } from 'lucide-react';
-import { CATEGORY_LABELS, PRODUCT_CATEGORIES } from '@/lib/categories';
 import { listStaged } from '@/lib/staging';
 import { formatCurrency } from '@/lib/whatsapp';
 import type { Enquiry } from '@/components/admin/EnquiryLookup';
@@ -77,7 +76,6 @@ export function AdminDashboard() {
   const loading = products === null || enquiries === null || pending === null;
   const stat = 'rounded-2xl border border-line bg-white p-5';
   const summary = (e: Enquiry) => e.items.length === 1 ? `${e.items[0].product}${e.items[0].color ? `, ${e.items[0].color}` : ''} × ${e.items[0].quantity}` : `${e.items.length} products, ${e.items.reduce((n, i) => n + i.quantity, 0)} items`;
-  const byCategory = PRODUCT_CATEGORIES.map((key) => ({ key, count: view.live.filter((p) => p.category === key).length }));
 
   return (
     <main id="main-content" className="space-y-6">
@@ -99,8 +97,7 @@ export function AdminDashboard() {
         <div className={stat}><p className="text-sm text-ink-soft">Enquiries, {days.phrase}</p><p className="mt-2 text-4xl font-bold">{enquiries ? recent.length : '–'}</p><p className="mt-1 text-sm text-ink-soft">WhatsApp references issued</p></div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.7fr_1fr]">
-        <div className="space-y-6">
+      <div className="space-y-6">
           <Card title="Needs attention" aside={<span className="text-sm text-ink-soft">{attention.length} item{attention.length === 1 ? '' : 's'}</span>}>
             {attention.length === 0 ? <p className="px-5 pb-6 pt-4 text-sm text-ink-soft">{loading ? 'Loading…' : 'Nothing needs attention right now.'}</p> : (
               <ul className="mt-4 divide-y divide-line border-t border-line">
@@ -116,7 +113,7 @@ export function AdminDashboard() {
           </Card>
 
           <Card title="Recent enquiries" aside={<Link href="/admin/enquiries" className="border-b border-forest text-sm font-bold">View all</Link>}>
-            <div className="mt-4 overflow-x-auto">
+            <div className="mt-4 overflow-x-auto" role="region" aria-label="Recent enquiries table" tabIndex={0}>
               <table className="w-full min-w-[32rem] text-left text-sm">
                 <thead className="bg-mist text-ink-soft"><tr><th scope="col" className="px-5 py-3 font-semibold">Reference</th><th scope="col" className="px-3 py-3 font-semibold">Items</th><th scope="col" className="px-3 py-3 text-right font-semibold">Value</th><th scope="col" className="px-5 py-3 text-right font-semibold">Opened</th></tr></thead>
                 <tbody className="divide-y divide-line">
@@ -127,25 +124,6 @@ export function AdminDashboard() {
             </div>
           </Card>
         </div>
-
-        <div className="space-y-6">
-          <Card title="Quick actions"><div className="space-y-3 p-5 pt-4">
-            <Link href="/admin/products?new=1" className="flex min-h-12 items-center justify-center rounded-lg bg-gold text-sm font-bold text-forest hover:brightness-95">Add a new product</Link>
-            <Link href="/admin/staging" className="flex min-h-12 items-center justify-center rounded-lg border border-line text-sm font-bold hover:bg-mist">Review staged products</Link>
-            <Link href="/admin/enquiries" className="flex min-h-12 items-center justify-center rounded-lg border border-line text-sm font-bold hover:bg-mist">Look up an enquiry</Link>
-          </div></Card>
-
-          <section aria-label="WhatsApp" className="on-dark rounded-2xl bg-forest p-5 text-white">
-            <div className="flex items-center justify-between"><h2 className="text-lg">WhatsApp</h2><span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-gold">Link mode</span></div>
-            <p className="mt-3 leading-7 text-white/85">Customers order through the wa.me link and staff reply by hand. Automation is off unless you turn it on.</p>
-            <Link href="/admin/whatsapp" className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-gold/70 px-4 text-sm font-bold hover:bg-white/10">Open WhatsApp settings</Link>
-          </section>
-
-          <Card title="Products by category"><ul className="space-y-4 p-5 pt-4">
-            {byCategory.map(({ key, count }) => <li key={key}><div className="flex justify-between text-sm"><span>{CATEGORY_LABELS[key]}</span><span className="font-bold">{count}</span></div><div className="mt-1 h-2 rounded-full bg-mist"><div className="h-2 rounded-full bg-forest" style={{ width: `${view.live.length ? (count / view.live.length) * 100 : 0}%` }} /></div></li>)}
-          </ul></Card>
-        </div>
-      </div>
     </main>
   );
 }
