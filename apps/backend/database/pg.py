@@ -57,9 +57,12 @@ async def connect_to_postgres() -> bool:
     return True
 
 
-async def postgres_is_ready(timeout_seconds: float = 2.0) -> bool:
+async def postgres_is_ready(timeout_seconds: float | None = None) -> bool:
     if _engine is None:
         return False
+    # A cold connection to a database in another region exceeds a fixed 2s; stay just above the connect timeout.
+    if timeout_seconds is None:
+        timeout_seconds = settings.pg_connect_timeout_seconds + 1.0
     try:
         async def ping() -> None:
             async with _engine.connect() as connection:
