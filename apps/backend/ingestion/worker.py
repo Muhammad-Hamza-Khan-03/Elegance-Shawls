@@ -20,7 +20,7 @@ def worker_id() -> str:
 
 
 async def process_next_job(sessions, me: str, fetcher: "SafeFetcher", extractor: "FieldExtractor",
-                           only_ids: list | None = None):
+                           only_ids: list | None = None, fetcher_for=None):
     """Recover stale leases, claim one job and run it. Returns the final job row, if any.
 
     Claim, run and complete are separate short transactions: the claim commits (releasing its row
@@ -44,7 +44,8 @@ async def process_next_job(sessions, me: str, fetcher: "SafeFetcher", extractor:
             return await jobs.fail_job(session, job.id, me, **failure)
 
     try:
-        result = await run_job(sessions, job, fetcher=fetcher, extractor=extractor)
+        result = await run_job(sessions, job, fetcher=fetcher_for(job.source_id) if fetcher_for else fetcher,
+                               extractor=extractor)
     except FetchError as exc:
         return await settle(error=str(exc), retryable=exc.retryable)
     except (InvalidSourceData, ExtractorNotConfigured) as exc:
@@ -59,16 +60,29 @@ async def process_next_job(sessions, me: str, fetcher: "SafeFetcher", extractor:
 async def main(poll_seconds: float = 5.0) -> None:
     from database.pg import close_postgres, connect_to_postgres, postgres_configured, session_factory
     from ingestion.extractors import ShopifyHtmlExtractor
+    from ingestion.normalize import InvalidSourceData
     from ingestion.safe_fetch import SafeFetcher
 
     if not postgres_configured():
         raise SystemExit("DATABASE_URL is required: ingestion jobs live in PostgreSQL")
     await connect_to_postgres()
-    sessions, me, fetcher = session_factory(), worker_id(), SafeFetcher()
+    from configuration.config import settings
+    from ingestion.safe_fetch import DomainRateLimiter
+    from ingestion.sources import configured_sources
+
+    sessions, me = session_factory(), worker_id()
+    limiter = DomainRateLimiter(settings.ingestion_domain_min_interval_seconds)
+    fetchers = {s.id: SafeFetcher(s.policy, rate_limiter=limiter) for s in configured_sources()}
+
+    def fetcher_for(source_id: str) -> SafeFetcher:
+        if source_id not in fetchers:  # a job for a source that is no longer configured; never retry
+            raise InvalidSourceData(f"Source '{source_id}' is not configured")
+        return fetchers[source_id]
+
     extractor = ShopifyHtmlExtractor()
     try:
         while True:
-            if not await process_next_job(sessions, me, fetcher, extractor):
+            if not await process_next_job(sessions, me, None, extractor, fetcher_for=fetcher_for):
                 await asyncio.sleep(poll_seconds)
     finally:
         await close_postgres()

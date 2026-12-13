@@ -21,6 +21,8 @@ import {
   formatSuggestion,
   listStaged,
   queueProductPath,
+  listSources,
+  type IngestionSource,
   runStagedAction,
   type ActionBody,
   type Enrichment,
@@ -397,6 +399,12 @@ export const StagedProductReview = () => {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [path, setPath] = useState('');
+  const [sources, setSources] = useState<IngestionSource[]>([]);
+  const [sourceId, setSourceId] = useState('');
+
+  useEffect(() => {
+    listSources().then((s) => { setSources(s); setSourceId((cur) => cur || s[0]?.source_id || ''); }).catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -436,7 +444,7 @@ export const StagedProductReview = () => {
   const queue = async () => {
     setNotice(null);
     try {
-      const job = await queueProductPath(path.trim());
+      const job = await queueProductPath(path.trim(), sourceId || undefined);
       setNotice(`Queued job ${job._id} (${job.status}).`);
       setError(null);
       setPath('');
@@ -453,6 +461,13 @@ export const StagedProductReview = () => {
       </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-4">
+        {sources.length > 1 && (
+          <label className="text-sm">Source
+            <select className="mt-1 block h-11 rounded-lg border border-input px-3" value={sourceId} onChange={(e) => setSourceId(e.target.value)}>
+              {sources.map((s) => <option key={s.source_id} value={s.source_id} disabled={!s.authorized}>{s.name} ({s.domain})</option>)}
+            </select>
+          </label>
+        )}
         <label className="text-sm">Import from the source store
           <input className="mt-1 block h-11 w-72 rounded-lg border border-input px-3" placeholder="/products/example-handle" value={path} onChange={(e) => setPath(e.target.value)} />
         </label>

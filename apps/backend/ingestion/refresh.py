@@ -100,10 +100,9 @@ class RedactingFormatter(logging.Formatter):
 
 def enabled_sources() -> list[tuple[str, str, SourcePolicy]]:
     """Existing source configuration; a source that is not authorized never runs."""
-    policy = SourcePolicy.from_settings()
-    if not (policy.domain and policy.authorized):
-        return []
-    return [(settings.ingestion_source_id, settings.ingestion_source_name or policy.domain, policy)]
+    from ingestion.sources import configured_sources
+
+    return [(s.id, s.name, s.policy) for s in configured_sources() if s.policy.domain and s.policy.authorized]
 
 
 def commit_sha() -> str:
