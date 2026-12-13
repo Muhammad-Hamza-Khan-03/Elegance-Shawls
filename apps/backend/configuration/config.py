@@ -23,6 +23,17 @@ class settings(BaseSettings):
     public_rate_limit_per_minute: int = 120
     admin_rate_limit_per_minute: int = 60
     local_rate_limit_max_keys: int = 10_000
+    # Admin photo uploads go to an S3-compatible bucket (Cloudflare R2). All of endpoint, keys and public URL must be set, else
+    # uploads answer 503. The endpoint may be the R2 form https://<account>.r2.cloudflarestorage.com[/bucket].
+    upload_s3_endpoint: str = ""
+    upload_s3_bucket: str = ""
+    upload_s3_access_key_id: str = ""
+    upload_s3_secret_access_key: str = ""
+    upload_public_base_url: str = ""   # public origin of the bucket (r2.dev subdomain or custom domain), no trailing slash
+    # New uploads are refused once the bucket holds this share of the free allowance (Cloudflare R2 free tier: 10 GB). Images already stored keep working.
+    upload_storage_limit_bytes: int = 10_000_000_000
+    upload_block_at_percent: int = 90
+    upload_max_bytes: int = 4_000_000  # stays under the 4.5 MB request limit of the Vercel proxy in front of this route
 
     # Assistant answers from the live catalogue (parser + search) instead of the scripted demo. ASSISTANT_CATALOGUE=true.
     assistant_catalogue: bool = False

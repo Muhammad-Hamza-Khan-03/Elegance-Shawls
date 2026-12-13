@@ -13,7 +13,7 @@ async function signIn(page: Page) {
 test('owner pairs the number, links an unlinked chat and reads the enquiry timeline', async ({ page, request }) => {
   await request.get(`${MOCK}/__whatsapp-disabled?on=0`);
   await signIn(page);
-  await page.getByRole('link', { name: 'WhatsApp', exact: true }).click();
+  await page.getByRole('link', { name: /^WhatsApp/ }).click();
   await expect(page.getByTestId('status-card')).toContainText('Needs reconnect');
   await expect(page.getByTestId('whatsapp-alerts')).toContainText('dead_letters');
   await expect(page.getByTestId('whatsapp-metrics')).toContainText('linked by reference 3, by staff 1');
