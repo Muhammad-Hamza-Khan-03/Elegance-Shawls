@@ -106,3 +106,28 @@ def test_startup_survives_an_unreachable_database_and_reports_not_ready(monkeypa
 def test_health_is_dependency_free(monkeypatch):
     monkeypatch.setattr(settings, "database_url", "postgresql+asyncpg://u:p@127.0.0.1:1/db")
     assert TestClient(main.create_app()).get("/health/").json() == {"status": "ok"}
+
+
+def test_readiness_budget_follows_the_connect_timeout(monkeypatch):
+    """A slow cross-region connection (>2s) must still count as ready; /ready/ used a fixed 2s."""
+    monkeypatch.setattr(settings, "pg_connect_timeout_seconds", 0.4)
+    seen = []
+
+    class Conn:
+        async def __aenter__(self):
+            await asyncio.sleep(0.2)  # slower than a 0.1s budget, faster than 0.4s + 1.0s
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def execute(self, *a):
+            seen.append(1)
+
+    class Engine:
+        def connect(self):
+            return Conn()
+
+    monkeypatch.setattr(pg, "_engine", Engine())
+    assert asyncio.run(pg.postgres_is_ready()) is True
+    assert asyncio.run(pg.postgres_is_ready(timeout_seconds=0.1)) is False

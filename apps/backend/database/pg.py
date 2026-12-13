@@ -49,15 +49,20 @@ async def connect_to_postgres() -> bool:
         return False
     _engine = make_engine()
     _sessions = async_sessionmaker(_engine, expire_on_commit=False)
-    if not await postgres_is_ready():
+    # The first connection is cold (TLS, pooler auth), and a database in another region can take
+    # longer than the 2s health-check budget, so allow the full connect timeout plus a margin here.
+    if not await postgres_is_ready(timeout_seconds=settings.pg_connect_timeout_seconds + 2.0):
         logger.warning("PostgreSQL is configured but unreachable; AI/events features are degraded")
         return False
     return True
 
 
-async def postgres_is_ready(timeout_seconds: float = 2.0) -> bool:
+async def postgres_is_ready(timeout_seconds: float | None = None) -> bool:
     if _engine is None:
         return False
+    # A cold connection to a database in another region exceeds a fixed 2s; stay just above the connect timeout.
+    if timeout_seconds is None:
+        timeout_seconds = settings.pg_connect_timeout_seconds + 1.0
     try:
         async def ping() -> None:
             async with _engine.connect() as connection:
