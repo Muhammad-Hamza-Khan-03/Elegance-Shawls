@@ -102,7 +102,7 @@ export const AdminShell = ({ children, account }: { children: ReactNode; account
           </header>
 
           <div className="flex-1 px-4 py-8 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-[1180px]">{children}</div>
+            <div className="max-w-[1600px]">{children}</div>
           </div>
         </div>
       </div>
