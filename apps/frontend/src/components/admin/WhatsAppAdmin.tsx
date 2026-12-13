@@ -62,13 +62,13 @@ const PairingPanel = ({ connected, number, onChange }: { connected: boolean; num
   return (
     <div className="mt-6 space-y-4">
       <div className="flex flex-wrap gap-3">
-        <Button type="button" className="rounded-full bg-[#2f241f] px-6 text-white" onClick={connect}>{connected ? 'Replace number' : 'Connect WhatsApp'}</Button>
+        <Button type="button" className="rounded-full bg-[#0b2b26] px-6 text-white" onClick={connect}>{connected ? 'Replace number' : 'Connect WhatsApp'}</Button>
         {connected && <Button type="button" variant="outline" className="rounded-full" onClick={disconnect}>Disconnect {number ? `+${number}` : ''}</Button>}
       </div>
       {error && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {view?.pairing && (
-        <div className="rounded-2xl border border-[#e7dac8] bg-[#fbf7f0] p-5">
-          <p className="text-sm text-[#6f625a]">On the shop phone: WhatsApp → Settings → Linked devices → Link a device, then scan. The code expires in 2 minutes.</p>
+        <div className="rounded-2xl border border-[#dfe3df] bg-[#f6f7f5] p-5">
+          <p className="text-sm text-[#52645f]">On the shop phone: WhatsApp → Settings → Linked devices → Link a device, then scan. The code expires in 2 minutes.</p>
           {qrImage ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={qrImage} alt="WhatsApp pairing QR code" width={240} height={240} className="mt-4 rounded-xl bg-white p-2" />
@@ -79,7 +79,7 @@ const PairingPanel = ({ connected, number, onChange }: { connected: boolean; num
             <form onSubmit={useCode} className="mt-4 flex flex-wrap items-center gap-3">
               <label htmlFor="pairing-phone" className="text-sm font-semibold">Use a code instead</label>
               <input id="pairing-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="923001234567" inputMode="numeric" maxLength={16}
-                className="w-48 rounded-full border border-[#d8c8b4] bg-white px-4 py-2" />
+                className="w-48 rounded-full border border-[#6f847d] bg-white px-4 py-2" />
               <Button type="submit" variant="outline" className="rounded-full" disabled={phone.replace(/\D/g, '').length < 8}>Get code</Button>
             </form>
           )}
@@ -112,23 +112,23 @@ const UnlinkedList = () => {
   };
 
   return (
-    <section className="rounded-[2rem] border border-[#e7dac8] bg-white p-8 shadow-sm">
+    <section className="rounded-[2rem] border border-[#dfe3df] bg-white p-8 shadow-sm">
       <h2 className="font-heading text-2xl font-semibold">Unlinked chats</h2>
-      <p className="mt-2 text-sm text-[#6f625a]">Chats that arrived without a valid enquiry reference. Attach one by hand to see the conversation on the enquiry.</p>
+      <p className="mt-2 text-sm text-[#52645f]">Chats that arrived without a valid enquiry reference. Attach one by hand to see the conversation on the enquiry.</p>
       {message && <p role="alert" className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{message}</p>}
-      {items.length === 0 && !message && <p className="mt-4 text-[#6f625a]">No unlinked chats.</p>}
+      {items.length === 0 && !message && <p className="mt-4 text-[#52645f]">No unlinked chats.</p>}
       <ul className="mt-4 space-y-3">
         {items.map((chat) => (
-          <li key={chat.id} data-testid="unlinked-chat" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e7dac8] bg-[#fbf7f0] p-4">
+          <li key={chat.id} data-testid="unlinked-chat" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dfe3df] bg-[#f6f7f5] p-4">
             <div>
-              <p className="font-semibold">{chat.display_name || 'Unknown'} <span className="font-normal text-[#6f625a]">{chat.phone ?? 'no number'}</span></p>
-              <p className="text-xs text-[#6f625a]">Last message {new Date(chat.last_seen_at).toLocaleString()}</p>
+              <p className="font-semibold">{chat.display_name || 'Unknown'} <span className="font-normal text-[#52645f]">{chat.phone ?? 'no number'}</span></p>
+              <p className="text-xs text-[#52645f]">Last message {new Date(chat.last_seen_at).toLocaleString()}</p>
             </div>
             <div className="flex gap-2">
               <label className="sr-only" htmlFor={`ref-${chat.id}`}>Enquiry reference for {chat.phone ?? 'chat'}</label>
               <input id={`ref-${chat.id}`} value={refs[chat.id] ?? ''} onChange={(e) => setRefs({ ...refs, [chat.id]: e.target.value })} placeholder="ES-7F3K9Q" maxLength={20}
-                className="w-40 rounded-full border border-[#d8c8b4] bg-white px-4 py-2 uppercase" />
-              <Button type="button" className="rounded-full bg-[#2f241f] text-white" disabled={!refs[chat.id]?.trim()} onClick={() => void link(chat.id)}>Link</Button>
+                className="w-40 rounded-full border border-[#6f847d] bg-white px-4 py-2 uppercase" />
+              <Button type="button" className="rounded-full bg-[#0b2b26] text-white" disabled={!refs[chat.id]?.trim()} onClick={() => void link(chat.id)}>Link</Button>
             </div>
           </li>
         ))}
@@ -153,18 +153,18 @@ export const WhatsAppAdmin = () => {
 
   return (
     <main id="main-content" className="space-y-8">
-      <section className="rounded-[2rem] border border-[#e7dac8] bg-white p-8 shadow-sm">
-        <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#9a6b3f]">WhatsApp</p>
+      <section className="rounded-[2rem] border border-[#dfe3df] bg-white p-8 shadow-sm">
+        <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#1f6b4a]">WhatsApp</p>
         <h1 className="font-heading mt-3 text-4xl font-semibold tracking-tight">WhatsApp automation</h1>
-        {disabled && <p data-testid="whatsapp-disabled" className="mt-4 max-w-3xl leading-7 text-[#6f625a]">{DISABLED_NOTICE} To turn it on, set <code>WHATSAPP_BRIDGE_ENABLED=true</code> on the server and restart the WhatsApp services.</p>}
+        {disabled && <p data-testid="whatsapp-disabled" className="mt-4 max-w-3xl leading-7 text-[#52645f]">{DISABLED_NOTICE} To turn it on, set <code>WHATSAPP_BRIDGE_ENABLED=true</code> on the server and restart the WhatsApp services.</p>}
         {error && <p role="alert" className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         {status && (
           <div className="mt-6" data-testid="status-card">
             <p className="text-lg font-semibold">
               {STATE_LABEL[status.state] ?? status.state}{status.state === 'connected' && status.number ? ` as +${status.number}` : ''}
             </p>
-            {status.detail && <p className="text-sm text-[#6f625a]">{status.detail}</p>}
-            <p className="mt-1 text-sm text-[#6f625a]">
+            {status.detail && <p className="text-sm text-[#52645f]">{status.detail}</p>}
+            <p className="mt-1 text-sm text-[#52645f]">
               {status.last_event_at ? `Last message ${new Date(status.last_event_at).toLocaleString()}` : 'No messages yet'}
               {typeof status.stream_lag === 'number' ? ` · ${status.stream_lag} waiting to be processed` : ''}
             </p>
@@ -174,7 +174,7 @@ export const WhatsAppAdmin = () => {
               </ul>
             )}
             {typeof status.linked_by_reference === 'number' && (
-              <p data-testid="whatsapp-metrics" className="mt-3 text-sm text-[#6f625a]">
+              <p data-testid="whatsapp-metrics" className="mt-3 text-sm text-[#52645f]">
                 {status.ingested_last_hour ?? 0} messages in the last hour · linked by reference {status.linked_by_reference}, by staff {status.linked_by_staff ?? 0}
                 {typeof status.median_contact_seconds === 'number' ? ` · median time to first staff reply ${Math.round(status.median_contact_seconds / 60)} min` : ''}
               </p>
