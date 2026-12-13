@@ -248,12 +248,12 @@ export const StagedProductCard = ({ item, busy = false, onAction, suggest = fetc
 
   return (
     <article className="overflow-hidden rounded-2xl border border-line bg-white" data-testid="staged-product">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[#f1f2ef] bg-[#f6f7f5] px-6 py-5">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line bg-white px-6 py-5">
         <div className="min-w-0 space-y-2">
-          <span className="inline-block rounded-full bg-[#0b2b26] px-3 py-0.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-white">
+          <span className="inline-block rounded-full bg-sage px-3 py-0.5 text-xs font-bold text-leaf">
             {categoryLabel(item.product.category)}
           </span>
-          <h3 className="font-heading text-2xl font-semibold leading-tight text-[#0b2b26]">{item.product.name}</h3>
+          <h3 className="text-2xl font-bold leading-tight">{item.product.name}</h3>
           <p className="text-sm text-[#52645f]">
             {item.source_name} ·{' '}
             <a className="break-all underline decoration-[#6f847d] underline-offset-2 hover:text-[#0b2b26]" href={item.source_url} target="_blank" rel="noreferrer noopener" title={item.source_url}>
@@ -262,7 +262,7 @@ export const StagedProductCard = ({ item, busy = false, onAction, suggest = fetc
             <span className="sr-only"> ({item.source_url})</span>
           </p>
         </div>
-        <span className="rounded-full border border-[#dfe3df] bg-white px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#0b2b26]" data-testid="staged-status">
+        <span className="rounded-full bg-gold-soft px-3 py-1 text-xs font-bold text-amber-dot" data-testid="staged-status">
           {statusLabel(item.status)}
         </span>
       </header>
@@ -336,30 +336,30 @@ export const StagedProductCard = ({ item, busy = false, onAction, suggest = fetc
       {UUID.test(item._id) ? <EnrichmentPanel stagedId={item._id} stagedStatus={item.status} /> : null}
 
       {actions.includes('approve') && (suggestion || suggestError) ? (
-        <div className="mx-6 mb-4 rounded-2xl border border-[#6f847d] bg-[#f6f7f5] p-4 text-sm" data-testid="pkr-suggestion">
+        <div className="on-dark mx-6 mb-4 rounded-2xl bg-forest p-5 text-sm text-white" data-testid="pkr-suggestion">
           {suggestion ? (
             <>
               <p className="font-semibold">{formatSuggestion(suggestion)}</p>
-              <p className="mt-1 text-[#52645f]">{suggestion.note}</p>
-              <Button type="button" variant="outline" className="mt-3" onClick={() => setPrice(String(suggestion.suggested_pkr))}>Use as starting price</Button>
+              <p className="mt-1 text-white/80">{suggestion.note}</p>
+              <Button type="button" className="mt-3 h-11 rounded-lg bg-gold font-bold text-forest hover:bg-gold hover:brightness-95" onClick={() => setPrice(String(suggestion.suggested_pkr))}>Use as starting price</Button>
             </>
-          ) : <p role="alert" className="text-red-700">{suggestError}</p>}
+          ) : <p role="alert" className="font-medium text-[#ffb4a8]">{suggestError}</p>}
         </div>
       ) : null}
 
       {actions.length > 0 ? (
-        <footer className="flex flex-wrap items-end gap-x-8 gap-y-4 border-t border-[#f1f2ef] bg-[#f6f7f5] px-6 py-5">
+        <footer className="flex flex-wrap items-end gap-x-8 gap-y-4 border-t border-line bg-mist/60 px-6 py-5">
           {actions.includes('approve') ? (
             <fieldset className="flex flex-wrap items-end gap-3" disabled={busy}>
               <legend className="sr-only">Approve</legend>
               <label className="text-xs font-semibold uppercase tracking-wide text-[#52645f]">Retail price (PKR)
-                <input className="mt-1 block w-36 rounded-xl border border-[#6f847d] bg-white px-3 py-2 text-sm normal-case tracking-normal text-[#0b2b26]" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} />
+                <input className="mt-1 block w-36 h-11 rounded-lg border border-input bg-white px-3 text-sm normal-case tracking-normal text-forest" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} />
               </label>
               {canSuggest ? <Button type="button" variant="outline" onClick={() => void loadSuggestion()}>Suggest from source price</Button> : null}
               <label className="text-xs font-semibold uppercase tracking-wide text-[#52645f]">Stock
-                <input className="mt-1 block w-24 rounded-xl border border-[#6f847d] bg-white px-3 py-2 text-sm normal-case tracking-normal text-[#0b2b26]" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value)} />
+                <input className="mt-1 block w-24 h-11 rounded-lg border border-input bg-white px-3 text-sm normal-case tracking-normal text-forest" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value)} />
               </label>
-              <Button disabled={busy || !approveReady} onClick={() => fire('approve', { price: priceValue, stock: Number(stock) })}>
+              <Button className="h-11 rounded-lg bg-gold px-6 font-bold text-forest hover:bg-gold hover:brightness-95" disabled={busy || !approveReady} onClick={() => fire('approve', { price: priceValue, stock: Number(stock) })}>
                 <Check className="h-4 w-4" /> Approve
               </Button>
             </fieldset>
@@ -367,9 +367,9 @@ export const StagedProductCard = ({ item, busy = false, onAction, suggest = fetc
           {actions.includes('reject') ? (
             <fieldset className="flex flex-wrap items-end gap-3 sm:ml-auto" disabled={busy}>
               <label className="text-xs font-semibold uppercase tracking-wide text-[#52645f]">Rejection reason
-                <input className="mt-1 block w-60 rounded-xl border border-[#6f847d] bg-white px-3 py-2 text-sm normal-case tracking-normal text-[#0b2b26]" value={reason} onChange={(e) => setReason(e.target.value)} />
+                <input className="mt-1 block w-60 h-11 rounded-lg border border-input bg-white px-3 text-sm normal-case tracking-normal text-forest" value={reason} onChange={(e) => setReason(e.target.value)} />
               </label>
-              <Button variant="outline" disabled={busy || !rejectReady} onClick={() => fire('reject', { reason: reason.trim() })}>
+              <Button variant="outline" className="h-11 rounded-lg border-ruby/50 font-bold text-ruby hover:bg-ruby/5 hover:text-ruby" disabled={busy || !rejectReady} onClick={() => fire('reject', { reason: reason.trim() })}>
                 <X className="h-4 w-4" /> Reject
               </Button>
             </fieldset>
@@ -453,17 +453,17 @@ export const StagedProductReview = () => {
       </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-4">
-        <label className="text-sm">Product path on the configured source
+        <label className="text-sm">Import from the source store
           <input className="mt-1 block h-11 w-72 rounded-lg border border-input px-3" placeholder="/products/example-handle" value={path} onChange={(e) => setPath(e.target.value)} />
         </label>
-        <Button disabled={!path.trim()} onClick={queue}><Plus className="h-4 w-4" /> Queue ingestion</Button>
+        <Button className="h-11 rounded-lg bg-forest px-5 font-bold text-white hover:bg-forest-soft" disabled={!path.trim()} onClick={queue}><Plus className="h-4 w-4" /> Queue import</Button>
         <label className="ml-auto text-sm">Status
           <select className="mt-1 block h-11 rounded-lg border border-input px-3" value={filter} onChange={(e) => setFilter(e.target.value as StagedStatus | 'all')}>
             <option value="all">All</option>
             {STAGED_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
           </select>
         </label>
-        <Button variant="outline" onClick={() => void load()} disabled={loading}>
+        <Button variant="outline" className="h-11 rounded-lg" onClick={() => void load()} disabled={loading}>
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCcw className="h-4 w-4" />} Refresh
         </Button>
       </div>
