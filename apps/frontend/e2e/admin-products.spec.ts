@@ -44,7 +44,8 @@ test('dashboard shows the store numbers, what needs attention and the time range
   await expect(range.getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true');
   await range.getByRole('button', { name: 'Today' }).click();
   await expect(range.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('link', { name: 'Add a new product' }).click();
+  for (const gone of ['Quick actions', 'Products by category', 'Open WhatsApp settings']) await expect(page.getByText(gone)).toHaveCount(0);
+  await page.getByRole('link', { name: 'New product' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 

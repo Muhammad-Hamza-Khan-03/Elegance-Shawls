@@ -31,7 +31,7 @@ test('admin shell blocks anonymous access and supports navigation', async ({ pag
   await page.getByRole('link', { name: 'Enquiries' }).click();
   await expect(page).toHaveURL(/\/admin\/enquiries$/);
   await expect(page.getByRole('heading', { name: 'Enquiries', level: 1 })).toBeVisible();
-  await expect(page.getByText('ES-MOCK42')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ES-MOCK42' })).toBeVisible();
   await page.getByLabel('Enquiry reference').fill('es-nope22');
   await page.getByRole('button', { name: 'Look up' }).click();
   await expect(page.getByText('No enquiry found.')).toBeVisible();
