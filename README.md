@@ -1,6 +1,6 @@
 # Elegance Shawls
 
-[Portfolio case study](https://hamza-khan-portfolio.hamzakhan102003.chatgpt.site/projects/elegance-shawls/) · [Author portfolio](https://hamza-khan-portfolio.hamzakhan102003.chatgpt.site/) · [LinkedIn](https://www.linkedin.com/in/muhammadhamzakhan/)
+[Portfolio case study](https://muhammadhamzakhan.vercel.app/projects/elegance-shawls/) · [Author portfolio](https://muhammadhamzakhan.vercel.app/) · [LinkedIn](https://www.linkedin.com/in/muhammadhamzakhan/)
 
 [![Main Branch](https://img.shields.io/badge/branch-main-111827?style=flat-square)](https://github.com/Muhammad-Hamza-Khan-03/Elegance-Shawls/tree/main)
 [![Frontend](https://img.shields.io/badge/frontend-Next.js_16-000000?style=flat-square&logo=next.js)](./apps/frontend)
@@ -9,7 +9,7 @@
 [![Ordering](https://img.shields.io/badge/orders-WhatsApp-25D366?style=flat-square&logo=whatsapp&logoColor=white)](./apps/frontend)
 [![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)](./.github/workflows/ci.yml)
 
-Production-grade e-commerce platform for shawls and stoles, built around a modern customer storefront, a FastAPI product service, and WhatsApp-first ordering.
+A storefront for browsing shawls and stoles and carrying selected products into a WhatsApp enquiry. The site does not take payment or confirm orders.
 
 This repository contains the customer-facing storefront and the backend product API that powers catalogue discovery, product detail pages, stock-aware selection, and order handoff to WhatsApp.
 
@@ -20,16 +20,6 @@ This repository contains the customer-facing storefront and the backend product 
 - *Database:* PostgreSQL (required); the sole source of truth for the catalogue and ingestion
 - *Ordering model:* WhatsApp-first purchase intent flow
 - *Ops posture:* health checks, readiness checks, CI, deployment docs, and operations runbooks
-
-## Current milestone status (reviewed 2026-11-09)
-
-This README is for developers, operators, and collaborators who need a short orientation. Evidence below is repository/QA context, not a production-release claim. At this review, `origin/staging-integration` is `63f1730663114d31085967ae01a05687bd614979`, `origin/staging` is `e5c04c8d4097a46adf9fecf00baddd15cc860fc2`, and `origin/main` is `283b27eee90533435ef3b2e28e6a3823ee1c5d23`.
-
-Independent QA recorded M4 `119 passed, 29 deselected`, migration promotion `23 passed, 2 warnings`, and targeted migration suites `70 passed`. Local disposable Redis/arq synthetic verification passed: Redis was healthy at `127.0.0.1:6380`, backend readiness at `127.0.0.1:18000` reported database/PostgreSQL, Redis, and worker connected, and the synthetic job completed `queued → deferred → queued → complete` on attempt 2. Groq smoke was bounded synthetic-only (two calls); no secrets or API-key values are recorded.
-
-**EmbeddingGemma 2 candidate (verified, local-only):** `google/embeddinggemma-2`, Hugging Face revision `f9972ac22e696a105c482202646979e33e4b5a1e`, tree SHA-256 `8338594ef62c913285891b775b6c3084e518001f499c1f97df61904c57ad708b`, weights SHA-256 `197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79`, 768-dimensional CPU runtime. Retrieval evidence is overall recall `0.9973`, MRR `0.9706`, synonym recall/MRR `1.0`, hard-constraint violations `0`, and reproducibility Jaccard `1.0`. QA evidence: Gemma/contract `35 passed, 1 skipped`; evaluation `14 passed`; embedding integration `21 passed`; schema integration `6 passed`; compileall/diff-check passed; disposable database backfill `8/8`, idempotent rerun, and semantic retrieval passed. This is a verified candidate for local search only—not hosted activation, memory extraction, deployment, or production approval.
-
-**Deferred or blocked:** deployment, production/provider activation, credentialing, and `release_ready` remain blocked. Hosted/live-proxy verification, evaluation provenance, external observability, provider/privacy approvals, backup activation, and the approved E5 runtime/backfill remain outside the verified boundary. EmbeddingGemma is local-only search evidence, not memory-extraction or production approval. See [`docs/m4-contract.md`](./docs/m4-contract.md), [`docs/m4-batch-c-provider-privacy-decision.md`](./docs/m4-batch-c-provider-privacy-decision.md), and [`docs/m4-batch-c-promotion-packet.md`](./docs/m4-batch-c-promotion-packet.md).
 
 ## Quick links
 
@@ -460,6 +450,21 @@ If you are new to the project, read in this order:
 4. `LAUNCH_RUNBOOK.md`
 5. `apps/backend/routes/product_routes.py`
 6. `apps/frontend/src/`
+
+## Historical QA notes
+
+<details>
+<summary>November 9, 2026 milestone and test evidence</summary>
+
+This README is for developers, operators, and collaborators who need a short orientation. Evidence below is repository/QA context, not a production-release claim. At this review, `origin/staging-integration` is `63f1730663114d31085967ae01a05687bd614979`, `origin/staging` is `e5c04c8d4097a46adf9fecf00baddd15cc860fc2`, and `origin/main` is `283b27eee90533435ef3b2e28e6a3823ee1c5d23`.
+
+Independent QA recorded M4 `119 passed, 29 deselected`, migration promotion `23 passed, 2 warnings`, and targeted migration suites `70 passed`. Local disposable Redis/arq synthetic verification passed: Redis was healthy at `127.0.0.1:6380`, backend readiness at `127.0.0.1:18000` reported database/PostgreSQL, Redis, and worker connected, and the synthetic job completed `queued → deferred → queued → complete` on attempt 2. Groq smoke was bounded synthetic-only (two calls); no secrets or API-key values are recorded.
+
+**EmbeddingGemma 2 candidate (verified, local-only):** `google/embeddinggemma-2`, Hugging Face revision `f9972ac22e696a105c482202646979e33e4b5a1e`, tree SHA-256 `8338594ef62c913285891b775b6c3084e518001f499c1f97df61904c57ad708b`, weights SHA-256 `197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79`, 768-dimensional CPU runtime. Retrieval evidence is overall recall `0.9973`, MRR `0.9706`, synonym recall/MRR `1.0`, hard-constraint violations `0`, and reproducibility Jaccard `1.0`. QA evidence: Gemma/contract `35 passed, 1 skipped`; evaluation `14 passed`; embedding integration `21 passed`; schema integration `6 passed`; compileall/diff-check passed; disposable database backfill `8/8`, idempotent rerun, and semantic retrieval passed. This is a verified candidate for local search only—not hosted activation, memory extraction, deployment, or production approval.
+
+**Deferred or blocked:** deployment, production/provider activation, credentialing, and `release_ready` remain blocked. Hosted/live-proxy verification, evaluation provenance, external observability, provider/privacy approvals, backup activation, and the approved E5 runtime/backfill remain outside the verified boundary. EmbeddingGemma is local-only search evidence, not memory-extraction or production approval. See [`docs/m4-contract.md`](./docs/m4-contract.md), [`docs/m4-batch-c-provider-privacy-decision.md`](./docs/m4-batch-c-provider-privacy-decision.md), and [`docs/m4-batch-c-promotion-packet.md`](./docs/m4-batch-c-promotion-packet.md).
+
+</details>
 
 ## License / ownership
 
