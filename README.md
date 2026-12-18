@@ -1,155 +1,91 @@
-# Elegance Shawls
+# Elegance Shawls: Next.js + FastAPI E-commerce Storefront with WhatsApp Ordering and a Catalogue-Grounded Shopping Assistant
 
-[Portfolio case study](https://hamza-khan-portfolio.hamzakhan102003.chatgpt.site/projects/elegance-shawls/) · [Author portfolio](https://hamza-khan-portfolio.hamzakhan102003.chatgpt.site/) · [LinkedIn](https://www.linkedin.com/in/muhammadhamzakhan/)
+Elegance Shawls is a full-stack e-commerce platform for a shawl and stole shop. A Next.js 16 storefront talks to a FastAPI and PostgreSQL product API. The site does not take payment: the cart becomes a WhatsApp enquiry with a server-checked reference number, and the sale happens on WhatsApp. On top of the catalogue sit an admin panel with individual accounts and an audit log, a staged product-import pipeline, catalogue search in English, Urdu and Roman Urdu, and an optional shopping assistant that only suggests products that exist in the database.
 
-[![Main Branch](https://img.shields.io/badge/branch-main-111827?style=flat-square)](https://github.com/Muhammad-Hamza-Khan-03/Elegance-Shawls/tree/main)
-[![Frontend](https://img.shields.io/badge/frontend-Next.js_16-000000?style=flat-square&logo=next.js)](./apps/frontend)
-[![Backend](https://img.shields.io/badge/backend-FastAPI-05998b?style=flat-square&logo=fastapi)](./apps/backend)
-[![Database](https://img.shields.io/badge/database-PostgreSQL-336791?style=flat-square&logo=postgresql&logoColor=white)](./apps/backend)
-[![Ordering](https://img.shields.io/badge/orders-WhatsApp-25D366?style=flat-square&logo=whatsapp&logoColor=white)](./apps/frontend)
-[![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)](./.github/workflows/ci.yml)
+**Topics:** Next.js 16, React 19, TypeScript, Tailwind CSS 4, FastAPI, Python, PostgreSQL, pgvector, SQLAlchemy async, Alembic, Redis, arq, Docker Compose, Caddy, GitHub Actions, Vitest, Playwright, pytest, Testcontainers, WhatsApp Baileys, semantic search, multilingual E5 embeddings, CLIP image search, RAG, LLM gateway, Roman Urdu NLP, e-commerce, admin RBAC, audit logging.
 
-Production-grade e-commerce platform for shawls and stoles, built around a modern customer storefront, a FastAPI product service, and WhatsApp-first ordering.
+## What it does
 
-This repository contains the customer-facing storefront and the backend product API that powers catalogue discovery, product detail pages, stock-aware selection, and order handoff to WhatsApp.
+- **Storefront.** Product listing, product pages by slug, cart, policy pages, sitemap and Open Graph images.
+- **WhatsApp ordering.** `POST /v1/enquiries` re-checks price, stock and availability on the server, stores a snapshot and returns a reference. The reference goes into the WhatsApp message, so staff can look the order up at `/admin/enquiries`.
+- **Admin panel.** Individual admin accounts (roles `viewer`, `editor`, `owner`), scrypt password hashes, opaque server-side sessions and an audit log written before every change. The browser never calls admin API routes directly; Next.js route handlers proxy them.
+- **Product import.** Products are pulled from one allow-listed source into a staging table. An admin approves each one (it becomes a draft) and then publishes it. Nothing goes public automatically. Fetches go through an SSRF-safe fetcher.
+- **Search.** A reviewed vocabulary (`catalog/vocab.yaml`) turns English, Urdu and Roman Urdu words into exact filters (colour, fabric, season). Optional semantic search with `intfloat/multilingual-e5-base` and pgvector; keyword search is the fallback.
+- **Shopping assistant (optional).** Parses the message, searches the live catalogue and proposes products. Prices and cards come from the database, never from model text. Adding to the cart needs a confirmation and is checked again on the server. An LLM may write the reply wording; any failure falls back to fixed sentences.
+- **WhatsApp bot (optional).** A Node.js bridge (Baileys) receives messages, publishes them to a Redis stream, and the backend replies with matching products. It also handles voice notes and "find similar" photo search with a local CLIP model.
 
-## At a glance
+## Architecture
 
-- *Storefront:* Next.js customer experience for browsing and order handoff
-- *API:* FastAPI product service with authenticated admin write routes
-- *Database:* PostgreSQL (required); the sole source of truth for the catalogue and ingestion
-- *Ordering model:* WhatsApp-first purchase intent flow
-- *Ops posture:* health checks, readiness checks, CI, deployment docs, and operations runbooks
+```mermaid
+flowchart LR
+    C[Customer browser] --> P[Caddy reverse proxy]
+    P --> F[Next.js 16 storefront<br/>+ admin UI]
+    F -->|public API| B[FastAPI backend]
+    F -->|admin proxy<br/>X-Admin-Session| B
+    B --> DB[(PostgreSQL 17<br/>+ pgvector)]
+    B -.optional.-> R[(Redis)]
+    R -.-> W[arq workers<br/>embeddings, enrichment]
+    W -.-> DB
+    B -.optional.-> L[LLM gateway<br/>reply wording only]
+    F -->|enquiry reference| WA[WhatsApp chat<br/>order happens here]
+    WAU[WhatsApp user] -.-> BR[WhatsApp bridge<br/>Node.js + Baileys]
+    BR -.->|Redis stream wa:inbound| R
+    R -.-> CON[Backend consumer]
+    CON -.-> DB
+```
 
-## Current milestone status (reviewed 2026-11-09)
+Solid lines are required. Dotted lines are optional services: when Redis, the workers or the LLM are not configured, the backend starts anyway and turns that feature off. PostgreSQL is required; startup fails without `DATABASE_URL`.
 
-This README is for developers, operators, and collaborators who need a short orientation. Evidence below is repository/QA context, not a production-release claim. At this review, `origin/staging-integration` is `63f1730663114d31085967ae01a05687bd614979`, `origin/staging` is `e5c04c8d4097a46adf9fecf00baddd15cc860fc2`, and `origin/main` is `283b27eee90533435ef3b2e28e6a3823ee1c5d23`.
+### Product import flow
 
-Independent QA recorded M4 `119 passed, 29 deselected`, migration promotion `23 passed, 2 warnings`, and targeted migration suites `70 passed`. Local disposable Redis/arq synthetic verification passed: Redis was healthy at `127.0.0.1:6380`, backend readiness at `127.0.0.1:18000` reported database/PostgreSQL, Redis, and worker connected, and the synthetic job completed `queued → deferred → queued → complete` on attempt 2. Groq smoke was bounded synthetic-only (two calls); no secrets or API-key values are recorded.
-
-**EmbeddingGemma 2 candidate (verified, local-only):** `google/embeddinggemma-2`, Hugging Face revision `f9972ac22e696a105c482202646979e33e4b5a1e`, tree SHA-256 `8338594ef62c913285891b775b6c3084e518001f499c1f97df61904c57ad708b`, weights SHA-256 `197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79`, 768-dimensional CPU runtime. Retrieval evidence is overall recall `0.9973`, MRR `0.9706`, synonym recall/MRR `1.0`, hard-constraint violations `0`, and reproducibility Jaccard `1.0`. QA evidence: Gemma/contract `35 passed, 1 skipped`; evaluation `14 passed`; embedding integration `21 passed`; schema integration `6 passed`; compileall/diff-check passed; disposable database backfill `8/8`, idempotent rerun, and semantic retrieval passed. This is a verified candidate for local search only—not hosted activation, memory extraction, deployment, or production approval.
-
-**Deferred or blocked:** deployment, production/provider activation, credentialing, and `release_ready` remain blocked. Hosted/live-proxy verification, evaluation provenance, external observability, provider/privacy approvals, backup activation, and the approved E5 runtime/backfill remain outside the verified boundary. EmbeddingGemma is local-only search evidence, not memory-extraction or production approval. See [`docs/m4-contract.md`](./docs/m4-contract.md), [`docs/m4-batch-c-provider-privacy-decision.md`](./docs/m4-batch-c-provider-privacy-decision.md), and [`docs/m4-batch-c-promotion-packet.md`](./docs/m4-batch-c-promotion-packet.md).
-
-## Quick links
-
-- [Architecture overview](#architecture-overview)
-- [Local development setup](#local-development-setup)
-- [Verification commands](#verification-commands)
-- [Docker-based deployment](#docker-based-deployment)
-- [Production operations](#production-operations)
-- [Contributing](./CONTRIBUTING.md)
-
-## Why this repo exists
-
-Elegance Shawls is designed for a real retail workflow where the public storefront must stay fast, catalogue updates must be controlled, and production operations must be documented beyond just `npm run dev`.
-
-This README is written for:
-- developers onboarding to the codebase
-- operators preparing a deployment
-- collaborators trying to understand system boundaries quickly
-- future maintainers who need setup, verification, and production references in one place
-
-## What’s inside
-
-### Applications
-- `apps/frontend` — Next.js storefront for browsing products and sending order intent to WhatsApp
-- `apps/backend` — FastAPI + PostgreSQL product API with public catalogue routes and authenticated admin product management routes
-
-### Production docs
-- `DEPLOYMENT.md` — production environment and rollout requirements
-- `OPERATIONS.md` — health, backup, restore, monitoring, and incident-response guidance
-- `LAUNCH_RUNBOOK.md` — launch gates and end-to-end acceptance checks
-- `plans/` — all system and store plans (start with `plans/README.md`)
-- `docs/phase-1-one-source-ingestion.md` — staged product ingestion design, states and security rules
-
-## Core capabilities
-
-### Storefront
-- product catalogue browsing
-- product detail pages by slug
-- WhatsApp-first order handoff
-- environment-backed public site and API configuration
-- storefront health and readiness probes
-- frontend typechecking, linting, unit tests, and Playwright E2E coverage
-
-### Backend API
-- public product listing with cursor pagination
-- public product lookup by slug
-- authenticated product creation, update, publish/unpublish, stock updates, and archive
-- PostgreSQL-backed persistence (SQLAlchemy/asyncpg, Alembic migrations)
-- CORS configuration via environment
-- readiness checks for database connectivity
-- request rate limiting middleware
-
-## Architecture overview
-
-```text
-Customer Browser
-   |
-   v
-Next.js Storefront (apps/frontend)
-   |
-   v
-FastAPI Product API (apps/backend)
-   |
-   v
-PostgreSQL
-
-Admin operations are authenticated per individual account: the Next.js server signs the admin in and forwards an opaque `X-Admin-Session` token; the browser never calls the backend admin routes. Mutations are role-checked and audited.
-Customer order completion happens through WhatsApp handoff from the storefront.
+```mermaid
+flowchart LR
+    S[Allow-listed source URL] --> SF[Safe fetcher<br/>HTTPS, public IPs only,<br/>redirects re-checked]
+    SF --> X[Extract + normalise]
+    X --> ST[(staged products<br/>pending_review)]
+    ST --> RV{Admin review}
+    RV -->|approve| D[(product as draft)]
+    RV -->|reject| AR[rejected / archived]
+    D -->|publish| PUB[Public in the store]
 ```
 
 ## Tech stack
 
-### Frontend
-- Next.js 16
-- React 19
-- TypeScript
-- Tailwind CSS 4
-- Vitest
-- Playwright
+| Layer | Tools |
+|---|---|
+| Frontend | Next.js 16 (App Router, React Compiler), React 19, TypeScript, Tailwind CSS 4 |
+| Backend | FastAPI, Python 3.11, Pydantic v2, SQLAlchemy 2 async, asyncpg, Alembic |
+| Data | PostgreSQL 17, pgvector, Redis |
+| Background jobs | arq workers |
+| Search and AI | Rule-based multilingual parser, multilingual-e5-base, CLIP ViT-B-32, LLM gateway (Groq, Gemini, Ollama and others) |
+| WhatsApp | Node.js 22, Baileys, Redis Streams |
+| Testing | Vitest, Playwright, pytest, Testcontainers |
+| Delivery | Docker Compose, Caddy, GitHub Actions, Dependabot, `npm audit`, `pip-audit` |
 
-### Backend
-- FastAPI
-- Python 3.11
-- SQLAlchemy 2 (async) / asyncpg / Alembic
-- Pydantic v2
-- PostgreSQL 17 + pgvector
-- Pytest
+## Design notes
 
-### Delivery / ops
-- Docker / Docker Compose
-- GitHub Actions CI
+These choices are reusable in other shops and admin tools:
 
-## Repository structure
+- **No checkout, but no blind trust either.** The cart lives in `localStorage`, but the enquiry endpoint re-validates every line on the server before it issues a reference. Staff see the real price and stock at the time of the enquiry, not what the browser claimed.
+- **Admin credentials never reach the browser.** The browser holds only an HttpOnly cookie with an opaque session token. Next.js route handlers (`src/lib/admin-backend.ts`) check the origin and forward it as `X-Admin-Session`. The backend checks expiry, revocation and role on every call.
+- **Audit before action.** Each admin change is written to `audit_log` before the handler runs. If the audit write fails, the request returns 503 and nothing changes.
+- **Keyset pagination.** Lists page on `(created_at, id)` with signed, opaque cursors. A tampered cursor returns 400.
+- **Search filters are never relaxed.** An unknown colour or fabric matches nothing instead of returning near misses. Ambiguous queries get a clarifying question.
+- **The model writes words, not facts.** Products, prices and cart actions come from the database and a validation layer. The LLM only phrases the reply.
+- **Optional services degrade cleanly.** Redis, workers and the LLM are off when unconfigured, and `/ready/` reports them without failing on them.
 
-```text
-Elegance-Shawls/
-├── apps/
-│   ├── frontend/
-│   │   ├── src/
-│   │   ├── __tests__/
-│   │   ├── e2e/
-│   │   ├── package.json
-│   │   └── .env.example
-│   └── backend/
-│       ├── configuration/
-│       ├── database/
-│       ├── models/
-│       ├── routes/
-│       ├── schemas/
-│       ├── security/
-│       ├── tests/
-│       ├── main.py
-│       ├── requirements.txt
-│       └── .env.example
-├── compose.yaml
-├── DEPLOYMENT.md
-├── OPERATIONS.md
-├── LAUNCH_RUNBOOK.md
-└── README.md
-```
+## Search results (offline evaluation)
+
+From the repository's own evaluation sets (`evals/`). These are small, partly synthetic sets, so read them as a guide, not a guarantee:
+
+| Query set | Method | Recall@10 |
+|---|---|---|
+| 362 English / Roman Urdu / Urdu queries (synthetic) | Keyword search only | 0.78 (Roman Urdu) |
+| Same set | E5 embeddings only | 0.57 (Roman Urdu) |
+| Same set | Parser + colour filter + E5 | 0.94 |
+| Unseen hard queries (misspellings, no product word) | Parser + colour filter + E5 | 0.70 |
+
+The takeaway: on Roman Urdu, a rule-based parser in front of the embedding model mattered more than the model. Expect 0.7 to 0.9 on real traffic.
 
 ## Quick start
 
@@ -397,7 +333,7 @@ For a real production rollout, read `DEPLOYMENT.md` and `OPERATIONS.md` first.
 
 ## CI
 
-GitHub Actions CI runs on pushes and pull requests to `main`.
+GitHub Actions CI runs on pull requests and on pushes to `main`, `staging` and `staging-integration`.
 
 Current pipeline covers:
 - frontend install, lint, typecheck, build, and tests
@@ -424,43 +360,39 @@ For launch and maintenance, use the dedicated docs instead of relying only on th
 - `OPERATIONS.md` — monitoring, backups, incidents, and key rotation
 - `LAUNCH_RUNBOOK.md` — launch gates and customer/admin acceptance checks
 
-## Common development workflows
 
-### Run frontend only
-```bash
-cd apps/frontend
-npm ci
-npm run dev
+## Limits
+
+- No online payment and no order confirmation on the site; ordering is by WhatsApp.
+- Search has no relevance ranking yet; results are newest first.
+- The WhatsApp bridge uses Baileys, an unofficial WhatsApp Web client, not the WhatsApp Business API.
+- Hosted LLM providers, production deployment and release sign-off are still blocked on review (see `docs/m4-contract.md`).
+- No license file. Add one before reusing or redistributing the code.
+
+## Project layout
+
+```text
+apps/
+  frontend/          Next.js storefront and admin UI (src/app, src/lib, e2e/)
+  backend/           FastAPI API: routes/, repositories/, catalog/ (search), ingestion/,
+                     assistant/, whatsapp/, workers/, security/, migrations/, tests/
+  whatsapp-bridge/   Node.js Baileys bridge to Redis
+compose.yaml         Production-style stack: PostgreSQL, backend, frontend, Caddy
+compose.ai.yaml      Local PostgreSQL + pgvector, Redis, worker
+evals/               Search and assistant evaluation runners
+docs/                Architecture (ELEGANCE_AI_COMMERCE_ARCHITECTURE.md), release workflow, QA
+plans/               Roadmap
+DEPLOYMENT.md, OPERATIONS.md, LAUNCH_RUNBOOK.md
 ```
 
-### Run backend only
-```bash
-cd apps/backend
-python -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
-```
+## What this project shows
 
-### Rebuild production containers locally
-```bash
-docker compose build --pull
-```
+- Full-stack web development: Next.js, React, TypeScript, FastAPI, PostgreSQL, REST API design.
+- Security work: role-based access control, session handling, audit logging, CSP, rate limiting, SSRF protection.
+- Search and applied AI: multilingual query parsing, vector search with pgvector, grounded LLM use, evaluation sets.
+- Backend engineering: async SQLAlchemy, Alembic migrations, Redis Streams, background workers.
+- Testing and DevOps: unit, integration (Testcontainers) and end-to-end (Playwright) tests, Docker Compose, CI with dependency audits, staged release branches.
 
-## Known integration boundary
+## Author
 
-This repository owns the production storefront and product API. Any external admin panel integrating with authenticated product-write routes must match the backend contract documented in the OpenAPI schema and deployment docs, and must keep admin secrets out of browser-delivered code.
-
-## Suggested onboarding order
-
-If you are new to the project, read in this order:
-1. this `README.md`
-2. `DEPLOYMENT.md`
-3. `OPERATIONS.md`
-4. `LAUNCH_RUNBOOK.md`
-5. `apps/backend/routes/product_routes.py`
-6. `apps/frontend/src/`
-
-## License / ownership
-
-No license is declared in the inspected repository files at the time of writing. Add one explicitly if you plan to open-source or redistribute the code.
+Muhammad Hamza Khan, Full-Stack AI Engineer, Lahore, Pakistan · [Portfolio](https://muhammadhamzakhan.vercel.app/) · [LinkedIn](https://www.linkedin.com/in/muhammadhamzakhan/) · [GitHub](https://github.com/Muhammad-Hamza-Khan-03)
