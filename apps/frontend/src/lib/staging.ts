@@ -164,9 +164,13 @@ export const requestEnrichment = (id: string) => request<Enrichment>(enrichmentU
 export const cancelEnrichment = (id: string, suggestionId: string) =>
   request<Enrichment>(`${enrichmentUrl(id)}/${suggestionId}/cancel`, { method: 'POST' });
 
-export const queueProductPath =(path: string) =>
+export type IngestionSource = { source_id: string; name: string; domain: string; authorized: boolean };
+
+export const listSources = () => request<IngestionSource[]>('/api/admin/ingestion/sources');
+
+export const queueProductPath = (path: string, sourceId?: string) =>
   request<{ _id: string; status: string }>('/api/admin/ingestion/jobs', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ path }),
+    body: JSON.stringify(sourceId ? { path, source_id: sourceId } : { path }),
   });

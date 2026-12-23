@@ -3,11 +3,11 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from configuration.config import settings
 from database.pg import get_pg_session
 from ingestion.fx import RateUnavailable, get_pkr_rate, suggest_pkr
 from ingestion.normalize import InvalidSourceData, source_url_for_path
-from ingestion.safe_fetch import SourcePolicy, UnsafeURL
+from ingestion.safe_fetch import UnsafeURL
+from ingestion.sources import configured_sources, get_source
 from repositories import Conflict, InvalidDraft, InvalidTransition, NotFound, ProductUnavailable
 from repositories import jobs
 from repositories import staged as staged_repo
@@ -61,22 +61,28 @@ def _review_error(exc: Exception, action: str) -> HTTPException:
 # ---- source & jobs --------------------------------------------------------
 
 @router.get("/source", response_model=SourceInfo)
-async def get_source():
-    return SourceInfo(
-        source_id=settings.ingestion_source_id, name=settings.ingestion_source_name,
-        domain=settings.ingestion_source_domain, authorized=settings.ingestion_source_authorized,
-    )
+async def get_default_source():
+    s = configured_sources()[0]
+    return SourceInfo(source_id=s.id, name=s.name, domain=s.policy.domain, authorized=s.policy.authorized)
+
+
+@router.get("/sources", response_model=list[SourceInfo])
+async def list_sources():
+    return [SourceInfo(source_id=s.id, name=s.name, domain=s.policy.domain, authorized=s.policy.authorized)
+            for s in configured_sources()]
 
 
 @router.post("/jobs", response_model=JobResponse, status_code=201)
 async def create_job(payload: JobCreateRequest, response: Response, session: AsyncSession = Depends(get_pg_session)):
-    policy = SourcePolicy.from_settings()
+    source = get_source(payload.source_id)
+    if not source:
+        raise HTTPException(status_code=422, detail="Unknown source")
     try:
-        source_url_for_path(payload.path, policy)
+        source_url_for_path(payload.path, source.policy)
     except (InvalidSourceData, UnsafeURL) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     async with session.begin():
-        job, created = await jobs.create_job(session, source_id=settings.ingestion_source_id, path=payload.path)
+        job, created = await jobs.create_job(session, source_id=source.id, path=payload.path)
     if not created:
         # Same source+path already has a job; return it rather than queueing a duplicate.
         response.status_code = 200

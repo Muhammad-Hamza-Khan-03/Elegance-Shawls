@@ -9,6 +9,7 @@ from ingestion.normalize import (
 )
 from ingestion.quill_scraper import FieldExtractor, ProductShawl, fetch_product_page_clean_html, html_to_text
 from ingestion.safe_fetch import SafeFetcher, SourcePolicy
+from ingestion.sources import get_source
 from repositories import staged as staged_repo
 
 CATEGORY_REJECTED = "Category not allowed"
@@ -38,6 +39,7 @@ async def run_job(
     No database transaction is open while the page is fetched or extracted.
     """
     policy = policy or fetcher.policy
+    source = get_source(job.source_id)
     url = source_url_for_path(job.path, policy)
 
     page = await fetch_product_page_clean_html(fetcher, url)
@@ -69,6 +71,6 @@ async def run_job(
     )
     staged, outcome = await stage_product(
         sessions, normalized, job_id=job.id, source_id=job.source_id,
-        source_name=settings.ingestion_source_name or policy.domain,
+        source_name=(source.name if source else None) or settings.ingestion_source_name or policy.domain,
     )
     return {"staged_product_id": str(staged.id), "outcome": outcome}

@@ -64,6 +64,9 @@ class settings(BaseSettings):
 
     # Phase 1 ingestion. Empty/unauthorized by default so nothing can fetch until an
     # operator deliberately configures one authorized source.
+    # JSON list of sources (id, name, domain, authorized, allowed_hosts, image_hosts). When set it replaces
+    # the single-source INGESTION_SOURCE_* settings below; when empty those still define one source.
+    ingestion_sources: str = ""
     ingestion_source_id: str = "primary"
     ingestion_source_name: str = ""
     ingestion_source_domain: str = ""

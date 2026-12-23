@@ -130,6 +130,7 @@ class JobCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     path: str = Field(..., min_length=1, max_length=220)
+    source_id: Optional[str] = Field(default=None, max_length=64, description="Defaults to the first configured source")
 
 
 class JobResponse(BaseModel):
