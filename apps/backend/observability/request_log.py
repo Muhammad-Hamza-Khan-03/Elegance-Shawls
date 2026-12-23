@@ -6,6 +6,8 @@ import uuid
 from time import perf_counter
 
 from observability.tracing import context_from_traceparent, current_ids, set_attrs, span
+from observability.error_reporting import report_error
+from configuration.config import settings
 
 logger = logging.getLogger("elegance.access")
 if not logger.handlers:
@@ -59,6 +61,16 @@ class RequestLogMiddleware:
                     await self.app(scope, receive, send_with_request_id)
                 finally:
                     set_attrs(current, **{"http.status_code": status})
+        except Exception as exception:
+            route = scope.get("route")
+            report_error(
+                exception,
+                request_id=request_id,
+                route_template=getattr(route, "path", scope.get("path", "<unknown>")),
+                status=status,
+                release_sha=settings.release_sha,
+            )
+            raise
         finally:
             logger.info(json.dumps({
                 "event": "http_request",

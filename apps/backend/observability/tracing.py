@@ -28,11 +28,13 @@ _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 _PHONE = re.compile(r"(?<!\w)\+?\d[\d\s().-]{6,}\d(?!\w)")
 _BEARER = re.compile(r"(?i)bearer\s+[\w.~+/=-]+")
 _TOKEN = re.compile(r"\b[A-Za-z0-9_-]{32,}\b")
+_NAMED_SECRET = re.compile(r"(?i)\b(token|secret|password)([=: ]+)\S+")
 _SENSITIVE_KEYS = ("key", "token", "secret", "password", "authorization", "cookie", "prompt", "content", "message")
 REDACTED = "[redacted]"
 
 
 def scrub_text(value: str) -> str:
+    value = _NAMED_SECRET.sub(r"\1\2" + REDACTED, value)
     for pattern in (_BEARER, _EMAIL, _TOKEN, _PHONE):
         value = pattern.sub(REDACTED, value)
     return value

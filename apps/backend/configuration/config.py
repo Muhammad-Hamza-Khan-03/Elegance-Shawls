@@ -83,6 +83,7 @@ class settings(BaseSettings):
 
     # Observability. Exporters stay off unless explicitly enabled.
     otel_enabled: bool = False
+    release_sha: str = "unknown"
     # Optional Langfuse LLM tracing. All three must be set (env only) or nothing is sent.
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
