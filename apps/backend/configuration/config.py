@@ -40,6 +40,8 @@ class settings(BaseSettings):
     ingestion_max_urls_per_source: int = 500
     ingestion_max_sitemaps: int = 50
     ingestion_run_max_seconds: int = 2700
+    # Comma-separated extracted categories to keep (shawl, stole, scarf). Empty = no category filter.
+    ingestion_allowed_categories: str = ""
 
     # PostgreSQL is the sole database and is required by the API and the ingestion worker.
     database_url: str = ""
