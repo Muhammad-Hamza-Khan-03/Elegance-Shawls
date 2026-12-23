@@ -24,4 +24,4 @@ http.createServer((request, response) => {
   if (request.url?.startsWith('/products/')) return response.end(JSON.stringify({ items: products, next_cursor: null }));
   response.statusCode = 404;
   response.end(JSON.stringify({ detail: 'Not found' }));
-}).listen(4100, '127.0.0.1');
+}).listen(Number(process.env.MOCK_API_PORT || 4100), '127.0.0.1');

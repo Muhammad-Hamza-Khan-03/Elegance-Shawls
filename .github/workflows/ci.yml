@@ -25,7 +25,13 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-coverage
+          path: apps/frontend/coverage
+          retention-days: 7
       - run: npm audit --audit-level=high
       - run: npm run build
         env:
@@ -46,7 +52,15 @@ jobs:
           cache: pip
           cache-dependency-path: apps/backend/requirements*.txt
       - run: pip install -r requirements-dev.txt pip-audit
-      - run: pytest -q
+      - run: pytest -q --cov --cov-report=term-missing --cov-report=xml
+      - run: coverage report --include='utils/pagination.py,security/admin_auth.py' --fail-under=85
+      - run: coverage report --fail-under=55
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-coverage
+          path: apps/backend/coverage.xml
+          retention-days: 7
       - run: python -m compileall -q .
       - run: pip-audit -r requirements.txt
 
