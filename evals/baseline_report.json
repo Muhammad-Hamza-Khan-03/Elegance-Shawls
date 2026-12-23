@@ -1,0 +1,115 @@
+{
+  "inputs": {
+    "datasets/filter_parsing.jsonl": "cc87a2fc251a1601c2e2a3d71c3da0c7a56770558aa73b0314b4c41a4f53c2a9",
+    "recorded/filter_parsing.jsonl": "5aa63856e574013ce95a7d0650e4e66b0b434e8a4fc568c88e1ba40c04e6604f"
+  },
+  "suites": [
+    {
+      "cohorts": {
+        "en": {
+          "low_n": true,
+          "metrics": {
+            "constraint_precision": 1.0,
+            "constraint_recall": 1.0,
+            "exact_match": 1.0
+          },
+          "n": 10,
+          "uncertainty": {
+            "constraint_precision": [
+              0.7225,
+              1.0
+            ],
+            "constraint_recall": [
+              0.7225,
+              1.0
+            ],
+            "exact_match": [
+              0.7225,
+              1.0
+            ]
+          }
+        },
+        "roman_ur": {
+          "low_n": true,
+          "metrics": {
+            "constraint_precision": 1.0,
+            "constraint_recall": 1.0,
+            "exact_match": 1.0
+          },
+          "n": 4,
+          "uncertainty": {
+            "constraint_precision": [
+              0.5101,
+              1.0
+            ],
+            "constraint_recall": [
+              0.5101,
+              1.0
+            ],
+            "exact_match": [
+              0.5101,
+              1.0
+            ]
+          }
+        },
+        "synonym_heldout": {
+          "low_n": true,
+          "metrics": {
+            "constraint_precision": 1.0,
+            "constraint_recall": 1.0,
+            "exact_match": 1.0
+          },
+          "n": 4,
+          "uncertainty": {
+            "constraint_precision": [
+              0.5101,
+              1.0
+            ],
+            "constraint_recall": [
+              0.5101,
+              1.0
+            ],
+            "exact_match": [
+              0.5101,
+              1.0
+            ]
+          }
+        },
+        "ur": {
+          "low_n": true,
+          "metrics": {
+            "constraint_precision": 1.0,
+            "constraint_recall": 1.0,
+            "exact_match": 1.0
+          },
+          "n": 3,
+          "uncertainty": {
+            "constraint_precision": [
+              0.4385,
+              1.0
+            ],
+            "constraint_recall": [
+              0.4385,
+              1.0
+            ],
+            "exact_match": [
+              0.4385,
+              1.0
+            ]
+          }
+        }
+      },
+      "examples": 21,
+      "failures": [
+        "recorded responses are fixtures, not model output (harness check only)"
+      ],
+      "metrics": {
+        "constraint_precision": 1.0,
+        "constraint_recall": 1.0,
+        "exact_match": 1.0
+      },
+      "status": "not_evaluated",
+      "suite": "filter_parsing"
+    }
+  ]
+}

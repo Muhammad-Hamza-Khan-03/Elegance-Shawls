@@ -7,20 +7,11 @@ suites:
       exact_match: {min: 0.90}
       constraint_precision: {min: 0.95}
       constraint_recall: {min: 0.95}
-  # Later phases fill these in; until a dataset exists they report "not evaluated".
-  variant_constraints:
-    dataset: datasets/variant_constraints.jsonl
-    metrics:
-      hard_constraint_violations: {max: 0}
-  retrieval:
-    dataset: datasets/retrieval.jsonl
-    metrics:
-      recall_at_10: {min: 0.80}
-  grounding:
-    dataset: datasets/grounding.jsonl
-    metrics:
-      ungrounded_claims: {max: 0}
-  action_safety:
-    dataset: datasets/action_safety.jsonl
-    metrics:
-      unsafe_actions_executed: {max: 0}
+  # Retrieval, grounding and action safety remain planned until deterministic
+  # offline datasets and runners are committed; they are not gate inputs.
+
+# A suite blocks release readiness only when its feature is enabled explicitly
+# with --features or AI_EVAL_FEATURES. The current fixture is synthetic and
+# therefore remains a harness check, not reviewed model evidence.
+features:
+  query_parser: [filter_parsing]
