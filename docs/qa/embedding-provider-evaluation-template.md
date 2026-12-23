@@ -53,6 +53,27 @@ EMBEDDING_EVAL_LIVE=1 python evals/run_embedding_eval.py --synthetic-only --live
   --repeats 3 --max-requests 32 --max-cost-usd 2 --usd-per-million-tokens <price> --report <path outside the repo>
 ```
 
+### Local candidate (`local_e5`, no API key, no cost)
+
+```
+pip install -r apps/backend/requirements-local-e5.txt   # optional, evaluation machine only; transitive deps still need a lock + pip-audit
+(cd apps/backend && python -m embeddings.providers.local_e5 <model dir>)   # prints the revision (tree digest) to pin
+EMBEDDING_EVAL_LIVE=1 python evals/run_embedding_eval.py --synthetic-only --live --no-fallback \
+  --provider local_e5 --model intfloat/multilingual-e5-base --local-model-path <model dir> --local-model-revision <digest> \
+  --batch-size 16 --timeout 20 --max-input-chars 256 --repeats 2 --max-requests 32 --report <path outside the repo>
+```
+
+Limits:
+- The model is pinned (768-d, CPU, `local_files_only`, no discovery). A model directory **and** its revision are both required; with
+  either missing, or files that do not hash to the revision, the run stops as `blocked_by_policy` (`missing_local_model`,
+  `unpinned_model`, `model_revision_mismatch`). Nothing is downloaded.
+- The revision is a sha256 tree digest of the directory computed on your machine, not an upstream Hugging Face commit; record where
+  the weights came from yourself. The report carries the digest as `candidate.model_revision`.
+- The timeout is **not** a hard kill: a stuck `encode()` thread is abandoned, the provider then refuses all later calls, and the run
+  ends `failed_budget_or_timeout`. The report records `timeout_enforcement`. The stuck thread may keep using CPU until the process exits.
+- Refused if any `EMBEDDING_EVAL_*_API_KEY` is set. Fixture records go in as `passage: `, queries as `query: `.
+- Nothing here is evidence of semantic quality until the evaluator gates and independent QA pass.
+
 ## Outcome
 
 One of: `unsupported` · `blocked_by_policy` · `failed_validation` · `failed_budget_or_timeout` · `failed_quality` · `passed`
