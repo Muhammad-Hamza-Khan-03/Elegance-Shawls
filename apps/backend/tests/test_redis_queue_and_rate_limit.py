@@ -109,3 +109,38 @@ def test_enqueue_raises_queue_unavailable_when_unconfigured(monkeypatch):
     monkeypatch.setattr(settings, "redis_url", "")
     with pytest.raises(QueueUnavailable):
         asyncio.run(queues.enqueue("sample_job", "x"))
+
+
+def test_counter_key_always_has_a_ttl(monkeypatch):
+    redis = FakeAsyncRedis()
+    monkeypatch.setattr(rate_limit, "get_redis", lambda: redis)
+
+    async def go():
+        await _call(RateLimitMiddleware(_ok))
+        return [await redis.ttl(k) async for k in redis.scan_iter("ratelimit:*")]
+
+    ttls = asyncio.run(go())
+    assert ttls and all(t > 0 for t in ttls)
+
+
+def test_anonymous_assistant_posts_do_not_use_the_admin_bucket(monkeypatch):
+    monkeypatch.setattr(rate_limit, "get_redis", lambda: None)
+    monkeypatch.setattr(settings, "admin_rate_limit_per_minute", 1)
+    monkeypatch.setattr(settings, "public_rate_limit_per_minute", 50)
+
+    async def go(method, path):
+        status = []
+
+        async def send(m):
+            if m["type"] == "http.response.start":
+                status.append(m["status"])
+
+        scope = {"type": "http", "method": method, "path": path, "headers": [], "query_string": b"",
+                 "client": ("9.9.9.9", 1), "scheme": "http", "server": ("t", 80)}
+        mw = RateLimitMiddleware(_ok)
+        for _ in range(3):
+            await mw(scope, None, send)
+        return status
+
+    assert asyncio.run(go("POST", "/v1/assistant/stream")) == [200, 200, 200]
+    assert asyncio.run(go("POST", "/v1/admin/auth/login")) == [200, 429, 429]

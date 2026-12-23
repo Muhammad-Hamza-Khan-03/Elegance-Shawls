@@ -8,7 +8,7 @@ Two independent apps with no shared tooling at the root. Run commands from insid
 
 - `apps/frontend`: Next.js 16 (App Router, React 19, React Compiler, Tailwind 4) storefront plus the admin UI
 - `apps/backend`: FastAPI + SQLAlchemy/asyncpg (PostgreSQL) product API, Python 3.11 (CI uses 3.12)
-- `compose.yaml`: postgres + backend + frontend + Caddy proxy for production-style runs (`docker compose up -d`; needs `SITE_URL`, `API_URL`, `WHATSAPP_NUMBER`, `ADMIN_API_KEY` (legacy, see Admin auth), `POSTGRES_*` passwords; schema via the operator-run `migrate` profile)
+- `compose.yaml`: postgres + backend + frontend + Caddy proxy for production-style runs (`docker compose up -d`; needs `SITE_URL`, `API_URL`, `WHATSAPP_NUMBER`, `ADMIN_API_KEY` (optional legacy fallback, see Admin auth), `POSTGRES_*` passwords; schema via the operator-run `migrate` profile)
 
 ## Commands
 

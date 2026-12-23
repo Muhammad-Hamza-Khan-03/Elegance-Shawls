@@ -1,4 +1,5 @@
 import uuid
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -45,7 +46,17 @@ def _after(cursor: str | None):
         raise HTTPException(status_code=400, detail="Invalid cursor") from exc
 
 
+def _https_only(payload: ProductCreateSchema) -> None:
+    """Image URLs end up in <img>/next/image: only absolute https URLs are accepted from admin input (no javascript:, data:, http:)."""
+    urls = [payload.cover_image_url, *payload.images, *(v.image_url for v in payload.variants)]
+    for url in urls:
+        parts = urlsplit(url)
+        if parts.scheme != "https" or not parts.hostname or parts.username is not None:
+            raise HTTPException(status_code=422, detail="Image URLs must be absolute https URLs")
+
+
 def _to_input(payload: ProductCreateSchema) -> ProductInput:
+    _https_only(payload)
     return ProductInput(
         slug=payload.slug, name=payload.name, cover_image_url=payload.cover_image_url, images=list(payload.images),
         main_description=payload.main_description, category=payload.category.value, price=payload.price,

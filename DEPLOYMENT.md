@@ -26,7 +26,7 @@ PostgreSQL is the only database and is part of `compose.yaml`. Redis, the arq wo
 
 `compose.yaml` runs four services: Caddy (`proxy`, the only service with host ports), the Next.js `frontend`, the FastAPI `backend` and PostgreSQL 17 + pgvector (`postgres`), plus a `migrate` one-shot job that `up` never starts.
 
-1. Copy `.env.example` to `.env` (mode 600, never committed) and replace every placeholder. Use `openssl rand -hex 32` for each PostgreSQL password (and for `ADMIN_API_KEY`, which `compose.yaml` still requires to be set even though it is only the legacy fallback, see "Admin sign-in protection"); hex keeps them safe inside the connection string. Set `APP_VERSION` to the release git SHA so images are tagged immutably.
+1. Copy `.env.example` to `.env` (mode 600, never committed) and replace every placeholder. Use `openssl rand -hex 32` for each PostgreSQL password (and for `ADMIN_API_KEY` only if you still need the legacy fallback; `compose.yaml` no longer requires it, see "Admin sign-in protection"); hex keeps them safe inside the connection string. Set `APP_VERSION` to the release git SHA so images are tagged immutably.
 2. Point DNS for `SITE_DOMAIN` and `API_DOMAIN` at the host and open ports 80 and 443. Caddy obtains publicly trusted certificates automatically, redirects HTTP to HTTPS, caps request bodies at 1 MB and writes JSON access logs with the admin key, admin session header, cookies and authorization headers removed.
 3. Run `docker compose build --pull`. On a new host, start only the database first (`docker compose up -d --wait postgres`), then apply the schema (see "Database migrations"), then `docker compose up -d`.
 4. Confirm `GET https://$SITE_DOMAIN/api/health` and `/api/ready` and `GET https://$API_DOMAIN/health/` and `/ready/` return 200. Backend readiness returns 503 within about 2 seconds when PostgreSQL is unavailable; `/health/` stays dependency-free.
@@ -93,3 +93,11 @@ Keep the previous release's images (`elegance-backend:<sha>` and `elegance-front
 ## Upgrading a database from migration 0009 to head (0015)
 
 Needs explicit approval for any shared database (see `docs/ELEGANCE_AI_COMMERCE_ARCHITECTURE.md` section 5). Procedure and rollback strategy: section 3.11 ("Safe upgrade of an existing database"). In short: verified backup, `python scripts/check_migration_stamp.py`, `alembic current` = 0009, `alembic upgrade head`, embedding backfill. Rollback is a restore of the backup. Never `alembic stamp` a database to a revision it has not really reached.
+
+## Security hardening notes
+
+- **Client address on admin calls.** The Next.js admin proxy and sign-in forward `X-Forwarded-For`, so the backend rate-limits admin traffic per visitor instead of one shared bucket. This is only as trustworthy as the proxy in front: see `FORWARDED_ALLOW_IPS` above.
+- **Sign-in throttling.** The frontend throttles failed sign-ins per address (5 per 15 minutes) and per account name (20 per 15 minutes, to slow guessing from many addresses without letting a stranger lock the owner out quickly). The backend still locks an account after `ADMIN_LOGIN_MAX_FAILURES` consecutive failures for `ADMIN_LOGIN_LOCKOUT_SECONDS`; that lockout can be triggered by anyone who knows an admin email and is an accepted trade-off. Recovery: wait for the lockout to end, or run `scripts/admin_accounts.py reset-password` on the server.
+- **CSP `connect-src`** is built from `NEXT_PUBLIC_API_URL` at build time (plus this site and Google sign-in). Set it when building the frontend image or the browser will block calls to the API.
+- **Image hosts.** Admin image URLs must be absolute `https` URLs. Set `NEXT_IMAGE_HOSTS` (comma-separated hostnames, build time) to restrict `/_next/image` to your storage and source hosts; unset keeps the permissive default.
+- `ADMIN_API_KEY` is optional in `compose.yaml`; leave it empty once individual accounts exist.
