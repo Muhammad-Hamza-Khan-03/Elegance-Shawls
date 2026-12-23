@@ -8,6 +8,10 @@ import re
 from urllib.parse import urlsplit
 
 STAGING_NAME = re.compile(r"(^|[_-])staging($|[_-])", re.I)
+# A Supabase project's database is always named "postgres", so a staging project is declared instead:
+# ENVIRONMENT=staging plus this variable set to the project id that the URL points at.
+STAGING_DATABASE_REF_VAR = "STAGING_DATABASE_REF"
+_PROJECT_REF = re.compile(r"[a-z0-9]{8,40}")
 
 
 class StagingGuardError(Exception):
@@ -28,6 +32,36 @@ def assert_staging(db_name: str) -> None:
         raise StagingGuardError("Refusing to run: database name must identify a staging database")
 
 
+def _declared_staging_project(url: str, environ) -> bool:
+    """True only when ENVIRONMENT=staging, STAGING_DATABASE_REF is set, and the URL points at that project.
+
+    Supabase pooler URLs carry the project id in the user name (postgres.<ref>@...pooler.supabase.com);
+    direct URLs carry it in the host (db.<ref>.supabase.co). Never raises or echoes the URL.
+    """
+    if environ.get("ENVIRONMENT", "").strip().lower() != "staging":
+        return False
+    ref = environ.get(STAGING_DATABASE_REF_VAR, "").strip().lower()
+    if not _PROJECT_REF.fullmatch(ref):
+        return False
+    try:
+        parts = urlsplit(url or "")
+        user, host = (parts.username or "").lower(), (parts.hostname or "").lower()
+    except ValueError:
+        return False
+    return user.endswith("." + ref) or host == f"db.{ref}.supabase.co"
+
+
+def assert_staging_database(url: str, environ=None) -> None:
+    """Refuse unless the database is staging by name, or is the explicitly declared staging project."""
+    environ = os.environ if environ is None else environ
+    name = database_name(url)
+    if not re.search("prod", name, re.I) and (STAGING_NAME.search(name) or _declared_staging_project(url, environ)):
+        return
+    raise StagingGuardError(
+        "Refusing to run: the database must be named as staging, or ENVIRONMENT=staging and "
+        f"{STAGING_DATABASE_REF_VAR} must name the project the URL points at")
+
+
 def prepare_discovery_environment() -> None:
     """Guard the database name, using the ignored local .env like the settings model would.
 
@@ -36,7 +70,7 @@ def prepare_discovery_environment() -> None:
     from dotenv import load_dotenv
 
     load_dotenv()  # never overrides the environment
-    assert_staging(database_name(os.environ.get("DATABASE_URL", "")))
+    assert_staging_database(os.environ.get("DATABASE_URL", ""))
 
 
 def assert_staging_run(optin_var: str, environ=None) -> None:
@@ -46,4 +80,4 @@ def assert_staging_run(optin_var: str, environ=None) -> None:
         raise StagingGuardError("Refusing to run: ENVIRONMENT must be explicitly set to staging")
     if environ.get(optin_var, "").strip().lower() != "true":
         raise StagingGuardError(f"Refusing to run: {optin_var}=true is required")
-    assert_staging(database_name(environ.get("DATABASE_URL", "")))
+    assert_staging_database(environ.get("DATABASE_URL", ""), environ)

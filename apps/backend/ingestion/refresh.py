@@ -19,7 +19,9 @@ from configuration.config import settings
 from ingestion.normalize import source_url_for_path
 from ingestion.safe_fetch import SafeFetcher, SourcePolicy
 from ingestion.sitemap import Discovery, DiscoveryError, canonical_product_path, discover_products
-from ingestion.staging_guard import STAGING_NAME, StagingGuardError, assert_staging, database_name  # noqa: F401  (re-exported)
+from ingestion.staging_guard import (  # noqa: F401  (re-exported)
+    STAGING_NAME, StagingGuardError, assert_staging, assert_staging_database, database_name,
+)
 from schemas.ingestion_schema import JobStatus
 
 logger = logging.getLogger("ingestion.refresh")
@@ -314,7 +316,7 @@ async def run_cli(
     handler.setFormatter(RedactingFormatter("%(levelname)s %(name)s: %(message)s"))
     logging.basicConfig(level=logging.INFO, handlers=[handler], force=True)
     try:
-        assert_staging(database_name(settings.database_url))
+        assert_staging_database(settings.database_url)  # os.environ holds .env (config.py loads it)
         engine = sessions = None
         if mode != "discovery-only":
             engine, sessions = await open_db(mode)
