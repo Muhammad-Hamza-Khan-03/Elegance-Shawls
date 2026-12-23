@@ -6,7 +6,7 @@ Deployment identifiers and release SHAs belong in release records, not here. Sta
 
 ## 1. Current state
 
-Phase 0.5 (one-source ingestion) implementation is present in the repository; its independent staging QA status is tracked separately. The Phase 0 foundation (local PostgreSQL + pgvector, Alembic schema, Redis/arq worker, LLM gateway with fake provider, events endpoint, tracing, evaluation runner) is implemented (S1–S4 of the PostgreSQL consolidation passed independent QA; S4, the MongoDB removal and PostgreSQL-only operational cleanup, is closed; S5 final verification is pending), no agent, search, memory or voice feature exists yet, and PostgreSQL is the sole database: MongoDB has been removed from the code, dependencies, compose and CI (S4).
+Phase 0.5 (one-source ingestion) implementation is present in the repository; its independent staging QA status is tracked separately. The Phase 0 foundation (local PostgreSQL + pgvector, Alembic schema, Redis/arq worker, LLM gateway with fake provider, events endpoint, tracing, evaluation runner) is implemented (S1–S4 of the PostgreSQL consolidation passed independent QA; S4, the MongoDB removal and PostgreSQL-only operational cleanup, is closed; S5 final verification is closed, and the Part B provider model discovery/cache implementation and its independent QA passed; the separate AI evaluation gate remains NOT_EVALUATED with `release_ready=false`, see 3.7), no agent, search, memory or voice feature exists yet, and PostgreSQL is the sole database: MongoDB has been removed from the code, dependencies, compose and CI (S4).
 
 | Component | Responsibility |
 |---|---|
@@ -154,9 +154,9 @@ AI-suggested attributes, descriptions and SEO text are written as suggestions in
 
 AI releases are gated by evals. An empty or missing dataset reports "not evaluated", which blocks AI release readiness; it is never a pass. Normal pull requests use recorded responses, not live provider calls.
 
-**Current status (S5): NOT_EVALUATED, `release_ready=false`, by design.**
+**Current AI evaluation gate status: NOT_EVALUATED, `release_ready=false`, by design.** This is separate from S5: the PostgreSQL consolidation and its final verification (S5) are closed. The gate stays open because the required non-empty model eval dataset and provider evaluation are not complete.
 
-- S5 (final verification of the PostgreSQL consolidation) includes **no real provider call**; no provider key is used.
+- S5 (final verification of the PostgreSQL consolidation, now closed) included **no real provider call**; no provider key is used.
 - `python evals/run_evals.py` reports every suite as `NOT_EVALUATED`. `filter_parsing` has recorded fixtures only, which are a harness check and not model output; the other four suites have no data (`n=0`).
 - `--release-ready` therefore exits non-zero (3) with `release_ready=false`. That is intentional and is an **AI / Phase 1 release gate**, not a PostgreSQL migration failure: the database work does not depend on it.
 - No AI feature or provider is release-ready until a non-empty eval dataset exists and the required provider and privacy gates (3.5, 3.6) are met. These results are not to be edited or inferred into a pass.
