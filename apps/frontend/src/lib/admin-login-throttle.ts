@@ -1,6 +1,9 @@
 // In-process throttle for failed admin sign-ins. It protects a single server
 // instance; edge/proxy rate limits should supplement it in production.
 export const LOGIN_FAILURE_LIMIT = 5;
+// Per-account guard against guessing from many addresses. Deliberately higher than the per-address limit, so a stranger
+// cannot shut the real admin out with a handful of bad guesses (the backend's own lockout is the hard stop).
+export const ACCOUNT_FAILURE_LIMIT = 20;
 export const LOGIN_FAILURE_WINDOW_MS = 15 * 60 * 1000;
 const MAX_TRACKED_CLIENTS = 10_000;
 
@@ -20,9 +23,9 @@ const recentFailures = (key: string, now: number) => {
   return recent;
 };
 
-export const loginRetryAfterSeconds = (key: string, now = Date.now()) => {
+export const loginRetryAfterSeconds = (key: string, now = Date.now(), limit = LOGIN_FAILURE_LIMIT) => {
   const recent = recentFailures(key, now);
-  if (recent.length < LOGIN_FAILURE_LIMIT) return 0;
+  if (recent.length < limit) return 0;
   return Math.max(1, Math.ceil((recent[0] + LOGIN_FAILURE_WINDOW_MS - now) / 1000));
 };
 

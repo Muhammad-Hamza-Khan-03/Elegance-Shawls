@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DELETE, GET, POST } from './route';
-import { LOGIN_FAILURE_LIMIT, LOGIN_FAILURE_WINDOW_MS, resetLoginThrottle } from '@/lib/admin-login-throttle';
+import { ACCOUNT_FAILURE_LIMIT, LOGIN_FAILURE_LIMIT, LOGIN_FAILURE_WINDOW_MS, resetLoginThrottle } from '@/lib/admin-login-throttle';
 import { ADMIN_SESSION_COOKIE } from '@/lib/admin-session';
 
 const ORIGIN = 'https://store.example.invalid';
@@ -124,10 +124,18 @@ describe('admin session route', () => {
     expect(Number(throttled.headers.get('retry-after'))).toBeGreaterThan(0);
     expect(throttled.headers.get('set-cookie')).toBeNull();
 
+    // Other addresses are not locked out by one address's failures (the account limit is higher than the address limit).
     expect((await signIn(creds(), { ip: '198.51.100.7' })).status).toBe(200);
 
     vi.advanceTimersByTime(LOGIN_FAILURE_WINDOW_MS + 1);
     expect((await signIn(creds())).status).toBe(200);
+  });
+
+  it('throttles guessing against one account spread over many addresses', async () => {
+    for (let attempt = 0; attempt < ACCOUNT_FAILURE_LIMIT; attempt += 1) {
+      expect((await signIn(creds('wrong'), { ip: `203.0.113.${attempt}` })).status).toBe(401);
+    }
+    expect((await signIn(creds(), { ip: '198.51.100.99' })).status).toBe(429);
   });
 
   it('keys the throttle on the proxy-appended address, not a client-supplied one', async () => {

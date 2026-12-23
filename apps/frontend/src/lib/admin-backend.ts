@@ -23,6 +23,13 @@ export const hasSameOrigin = (request: Request) => {
   }
 };
 
+// The backend rate-limits per client address; without this every admin call looks like it comes from this server,
+// so one anonymous flood would exhaust the shared admin bucket for everyone.
+export const forwardedClientHeaders = (request: Request): Record<string, string> => {
+  const forwarded = request.headers.get('x-forwarded-for');
+  return forwarded ? { 'x-forwarded-for': forwarded } : {};
+};
+
 export const buildTargetUrl = (backendPath: string, requestUrl: string) => {
   const baseUrl = getBackendBaseUrl();
   if (!baseUrl) {
@@ -76,7 +83,7 @@ export const proxyAdminRequest = async (request: Request, backendPath: string) =
     );
   }
 
-  const headers = new Headers({ 'X-Admin-Session': token });
+  const headers = new Headers({ 'X-Admin-Session': token, ...forwardedClientHeaders(request) });
   const contentType = request.headers.get('content-type');
   if (contentType) {
     headers.set('content-type', contentType);
