@@ -18,6 +18,7 @@ from configuration.config import settings
 from database.redis_client import get_redis
 from llm.fake import FakeProvider, ProviderReply
 from llm.openai_compatible import openai_compatible_completion, supports
+from memory.policy import provider_gate
 from observability.langfuse_client import record_generation
 from observability.tracing import current_ids, set_attrs, span
 
@@ -175,21 +176,25 @@ class LLMGateway:
         self.budget = budget or BudgetTracker(
             settings.llm_daily_budget_usd, settings.llm_environment_budget_usd, settings.llm_budget_warn_ratio)
 
-    def chain(self, logical: str = "default", personal: bool = False) -> list[str]:
-        """Logical name -> ordered models. personal=True forces the production chain, minus free tiers."""
+    def chain(self, logical: str = "default", personal: bool = False, *, disclosure_confirmed: bool = False,
+              data_classification: str = "assistant") -> list[str]:
+        """Logical name -> ordered models, then apply the auditable personal-data policy."""
         configured = settings.llm_production_chain if personal else (
             settings.llm_production_chain if logical == "production" else settings.llm_chain_default)
         models = _csv(configured)
         if personal:
-            models = [m for m in models if not is_free_tier(m)]
-            if not models:
-                raise PersonalDataPolicyError("No no-training provider is configured for personal data")
+            decision = provider_gate(models, data_classification=data_classification,
+                                     disclosure_confirmed=disclosure_confirmed)
+            if not decision.allowed:
+                raise PersonalDataPolicyError("Personal-data provider chain is not cleared: " + decision.reason)
         if not models:
             raise LLMError(f"No models are configured for '{logical}'")
         return models[: max(1, settings.llm_max_attempts)]
 
-    async def complete(self, messages: list[dict], logical: str = "default", personal: bool = False) -> LLMResult:
-        models = self.chain(logical, personal)
+    async def complete(self, messages: list[dict], logical: str = "default", personal: bool = False, *,
+                       disclosure_confirmed: bool = False, data_classification: str = "assistant") -> LLMResult:
+        models = self.chain(logical, personal, disclosure_confirmed=disclosure_confirmed,
+                            data_classification=data_classification)
         await self.budget.check()
         last_error: Exception | None = None
         for attempt, model in enumerate(models, start=1):

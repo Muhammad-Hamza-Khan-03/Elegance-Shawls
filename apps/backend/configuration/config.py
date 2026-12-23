@@ -117,9 +117,11 @@ class settings(BaseSettings):
     llm_chain_default: str = ""
     llm_production_chain: str = ""
     llm_free_tier_providers: str = "groq,gemini,openrouter"
-    # Customer-memory privacy gate (M4-S1): "provider=policy" pairs, policy in no_training|self_hosted|opt_out|may_train.
-    # Empty = every provider unknown = no model may touch customer memory.
+    # Customer-memory/provider policy (M4): provider=policy pairs plus a JSON provider control record.
+    # no_training/self_hosted remain valid; may_train is valid only with complete disclosure, consent, retention/deletion,
+    # residency/security, terms, data-classification, opt-out, audit, rollback and independent-QA evidence.
     llm_provider_training_policies: str = ""
+    llm_provider_policy_controls: str = ""
     llm_daily_budget_usd: float = 1.0
     llm_environment_budget_usd: float = 10.0
     llm_budget_warn_ratio: float = 0.8

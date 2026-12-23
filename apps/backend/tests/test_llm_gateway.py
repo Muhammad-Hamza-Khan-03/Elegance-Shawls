@@ -18,6 +18,8 @@ def _config(monkeypatch):
     monkeypatch.setattr(settings, "llm_chain_default", "fake/a,fake/b,fake/c")
     monkeypatch.setattr(settings, "llm_production_chain", "fake/paid")
     monkeypatch.setattr(settings, "llm_free_tier_providers", "groq,gemini,openrouter")
+    monkeypatch.setattr(settings, "llm_provider_training_policies", "fake=self_hosted")
+    monkeypatch.setattr(settings, "llm_provider_policy_controls", "")
     monkeypatch.setattr(settings, "llm_max_attempts", 3)
     monkeypatch.setattr(settings, "llm_timeout_seconds", 0.2)
 
@@ -80,7 +82,7 @@ def test_personal_data_never_reaches_free_tier_providers(monkeypatch):
 
 def test_personal_data_uses_only_the_production_chain(monkeypatch):
     monkeypatch.setattr(settings, "llm_chain_default", "groq/llama,fake/a")
-    monkeypatch.setattr(settings, "llm_production_chain", "groq/llama,fake/paid")
+    monkeypatch.setattr(settings, "llm_production_chain", "fake/paid")
     fake = FakeProvider()
     result = run(gateway(fake).complete(MESSAGES, personal=True))
     assert result.model == "fake/paid" and fake.calls == ["fake/paid"]

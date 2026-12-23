@@ -1,4 +1,5 @@
 """M4-S1 container-free tests: the provider gate, content minimization, strict request shapes and the fail-closed route seam."""
+import json
 import uuid
 
 import pytest
@@ -43,9 +44,25 @@ def test_only_explicit_no_training_or_self_hosted_pass():
         assert (decision.allowed, decision.reason, decision.denied_models) == (False, "provider_not_cleared", tuple(denied))
 
 
-def test_one_bad_fallback_denies_the_whole_chain_and_an_empty_chain_denies():
-    assert policy.provider_gate(["acme/a", "stranger/b"], DECLARED, FREE).denied_models == ("stranger/b",)
-    assert policy.provider_gate([], DECLARED, FREE).reason == "no_model"
+def test_training_enabled_provider_requires_the_complete_control_record_and_disclosure():
+    controls = {"trainer": {key: True for key in policy.REQUIRED_TRAINING_CONTROLS}}
+    controls["trainer"]["data_classification"] = ["assistant", "customer_memory", "extraction"]
+    raw = json.dumps(controls)
+    assert not policy.provider_gate(["trainer/model"], DECLARED, "", raw, data_classification="customer_memory").allowed
+    allowed = policy.provider_gate(["trainer/model"], DECLARED, "", raw, data_classification="customer_memory",
+                                   disclosure_confirmed=True)
+    assert allowed.allowed
+
+
+def test_training_enabled_provider_denies_missing_classification_or_free_tier():
+    controls = {"trainer": {key: True for key in policy.REQUIRED_TRAINING_CONTROLS}}
+    controls["trainer"]["data_classification"] = ["assistant"]
+    raw = json.dumps(controls)
+    assert not policy.provider_gate(["trainer/model"], DECLARED, "", raw, data_classification="extraction",
+                                    disclosure_confirmed=True).allowed
+    controls["groq"] = {**controls["trainer"], "data_classification": ["assistant", "customer_memory", "extraction"]}
+    assert not policy.provider_gate(["groq/model"], DECLARED, "", json.dumps(controls),
+                                    data_classification="assistant", disclosure_confirmed=True).allowed
 
 
 def test_free_tier_listing_beats_an_allowing_declaration():

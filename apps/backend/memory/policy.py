@@ -3,11 +3,12 @@
 Every ambiguity resolves to the refusing answer: unknown or malformed provider declarations deny, text that looks like contact or
 identity data is rejected, and nothing here infers or suggests memory (`reason` is stored, never generated).
 """
+import json
 import re
 import unicodedata
 from dataclasses import dataclass
 from enum import Enum
-from typing import Iterable
+from typing import Iterable, Mapping
 
 from configuration.config import settings
 
@@ -47,7 +48,14 @@ class TrainingPolicy(str, Enum):
     UNKNOWN = "unknown"
 
 
-ALLOWED_POLICIES = frozenset({TrainingPolicy.NO_TRAINING, TrainingPolicy.SELF_HOSTED})
+# Training-enabled providers are allowed only through the explicit, auditable control record below.
+# The values are deliberately boring booleans/lists so an operator can review them without trusting a model.
+REQUIRED_TRAINING_CONTROLS = frozenset({
+    "disclosure", "consent", "retention", "deletion", "residency", "security", "terms",
+    "data_classification", "opt_out", "audit", "rollback", "independent_qa",
+})
+REQUIRED_BOOLEAN_CONTROLS = REQUIRED_TRAINING_CONTROLS - {"data_classification"}
+ALLOWED_DATA_CLASSIFICATIONS = frozenset({"assistant", "customer_memory", "extraction"})
 
 
 @dataclass(frozen=True)
@@ -55,6 +63,31 @@ class GateDecision:
     allowed: bool
     reason: str                      # fixed code, safe to log
     denied_models: tuple[str, ...] = ()
+
+
+def _controls(raw: str | Mapping[str, object] | None) -> dict[str, dict[str, object]]:
+    """Parse the operator-owned JSON control record; malformed input is an empty record."""
+    if isinstance(raw, Mapping):
+        value = raw
+    else:
+        try:
+            value = json.loads(raw or "{}")
+        except (TypeError, ValueError):
+            return {}
+    if not isinstance(value, Mapping):
+        return {}
+    return {str(provider).strip().lower(): dict(record) for provider, record in value.items()
+            if isinstance(record, Mapping)}
+
+
+def _training_controls_complete(record: Mapping[str, object] | None, data_classification: str,
+                                disclosure_confirmed: bool) -> bool:
+    if not record or not all(record.get(key) is True for key in REQUIRED_BOOLEAN_CONTROLS):
+        return False
+    classifications = record.get("data_classification")
+    if not isinstance(classifications, list) or data_classification not in classifications:
+        return False
+    return disclosure_confirmed is True
 
 
 def _declared(raw: str) -> dict[str, TrainingPolicy]:
@@ -89,20 +122,42 @@ def classify(model: object, declared: str, free_tier: str) -> TrainingPolicy:
     return _declared(declared).get(provider, TrainingPolicy.UNKNOWN)
 
 
-def provider_gate(models: Iterable[object], declared: str | None = None, free_tier: str | None = None) -> GateDecision:
-    """Allowed only when there is at least one model and EVERY model in the chain (fallbacks included) is explicitly
-    no-training or self-hosted. Same inputs, same answer."""
+def provider_gate(models: Iterable[object] | None, declared: str | None = None, free_tier: str | None = None,
+                  controls: str | Mapping[str, object] | None = None, *, data_classification: str = "customer_memory",
+                  disclosure_confirmed: bool = False) -> GateDecision:
+    """Allow a whole chain only when every model is explicitly cleared.
+
+    ``no_training`` and ``self_hosted`` retain the prior behavior. ``may_train`` is
+    allowed only with the complete provider/account control record, the requested
+    data classification, and an explicit disclosure confirmation. Free-tier names
+    always deny, even if an operator accidentally records controls for them.
+    """
     declared = settings.llm_provider_training_policies if declared is None else declared
     free_tier = settings.llm_free_tier_providers if free_tier is None else free_tier
-    models = tuple(models)
+    models = tuple(models or ())
     if not models:
         return GateDecision(False, "no_model")
-    denied = tuple(str(m) for m in models if classify(m, declared, free_tier) not in ALLOWED_POLICIES)
-    return GateDecision(False, "provider_not_cleared", denied) if denied else GateDecision(True, "cleared")
+    records = _controls(getattr(settings, "llm_provider_policy_controls", "") if controls is None else controls)
+    denied: list[str] = []
+    for model in models:
+        policy = classify(model, declared, free_tier)
+        if policy in {TrainingPolicy.NO_TRAINING, TrainingPolicy.SELF_HOSTED}:
+            continue
+        if policy is TrainingPolicy.MAY_TRAIN:
+            provider = provider_of(str(model))
+            record = records.get(provider)
+            if (data_classification in ALLOWED_DATA_CLASSIFICATIONS
+                    and _training_controls_complete(record, data_classification, disclosure_confirmed)):
+                continue
+        denied.append(str(model))
+    return GateDecision(False, "provider_not_cleared", tuple(denied)) if denied else GateDecision(True, "cleared")
 
 
-def authorize_model_use(consented: bool, models: Iterable[object], declared: str | None = None, free_tier: str | None = None) -> GateDecision:
-    """The only question later slices may ask before a model sees customer memory: consent first, then the provider gate."""
+def authorize_model_use(consented: bool, models: Iterable[object], declared: str | None = None, free_tier: str | None = None,
+                        controls: str | Mapping[str, object] | None = None, *, data_classification: str = "customer_memory",
+                        disclosure_confirmed: bool = False) -> GateDecision:
+    """Consent plus the provider/control gate before customer data reaches a model."""
     if consented is not True:
         return GateDecision(False, "consent_required")
-    return provider_gate(models, declared, free_tier)
+    return provider_gate(models, declared, free_tier, controls, data_classification=data_classification,
+                         disclosure_confirmed=disclosure_confirmed)
