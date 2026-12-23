@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIResponse } from '@playwright/test';
 import { API } from './helpers';
 
 // Real FastAPI + PostgreSQL. Fixtures: e2e/seed_e2e.py. Nothing here is mocked.
@@ -6,10 +6,10 @@ const search = async (request: import('@playwright/test').APIRequestContext, q: 
   const names: string[] = [];
   let cursor: string | null = null;
   do {   // a page can be short while next_cursor is set (architecture doc): keep paging until null
-    const response = await request.post(`${API}/v1/search`, { data: { q, limit: 50, ...(cursor ? { cursor } : {}) } });
+    const response: APIResponse = await request.post(`${API}/v1/search`, { data: { q, limit: 50, ...(cursor ? { cursor } : {}) } });
     expect(response.status()).toBe(200);
-    const body = await response.json();
-    names.push(...body.items.map((item: { product: { name: string } }) => item.product.name));
+    const body: { items: { product: { name: string } }[]; next_cursor: string | null } = await response.json();
+    names.push(...body.items.map((item) => item.product.name));
     cursor = body.next_cursor;
   } while (cursor);
   return names;
