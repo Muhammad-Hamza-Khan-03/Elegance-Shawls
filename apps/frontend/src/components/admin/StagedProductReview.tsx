@@ -258,7 +258,7 @@ export const StagedProductCard = ({ item, busy = false, onAction, suggest = fetc
           <h3 className="text-2xl font-bold leading-tight">{item.product.name}</h3>
           <p className="text-sm text-[#52645f]">
             {item.source_name} ·{' '}
-            <a className="break-all underline decoration-[#6f847d] underline-offset-2 hover:text-[#0b2b26]" href={item.source_url} target="_blank" rel="noreferrer noopener" title={item.source_url}>
+            <a className="break-all underline decoration-[#6f847d] underline-offset-2 hover:text-[#0b2b26]" href={/^https:\/\//i.test(item.source_url) ? item.source_url : undefined} target="_blank" rel="noreferrer noopener" title={item.source_url}>
               {sourceLabel(item.source_url)}
             </a>
             <span className="sr-only"> ({item.source_url})</span>

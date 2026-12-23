@@ -12,6 +12,7 @@ from database.redis_client import get_redis
 logger = logging.getLogger("elegance.rate_limit")
 _WINDOW_SECONDS = 60.0
 _REDIS_RETRY_AFTER_FAILURE_SECONDS = 10.0
+_PUBLIC_WRITE_PREFIXES = ("/v1/assistant", "/v1/me/")
 
 
 def _is_internal(request: Request) -> bool:
@@ -41,9 +42,8 @@ class RateLimitMiddleware:
             return None
         window_key = f"ratelimit:{key}:{int(time() // 60)}"
         try:
+            await client.set(window_key, 0, ex=60, nx=True)   # TTL set with the key: a crash cannot leave a counter that never expires
             count = await client.incr(window_key)
-            if count == 1:
-                await client.expire(window_key, 60)
         except Exception:
             self._redis_down_until = monotonic() + _REDIS_RETRY_AFTER_FAILURE_SECONDS
             logger.warning("Redis rate limiter unavailable; using the in-process fallback")
@@ -85,8 +85,11 @@ class RateLimitMiddleware:
                   else "customer_auth" if request.url.path.startswith("/v1/customer/auth") else None)
         is_events = bucket is not None
         is_search = request.url.path.startswith("/v1/search")  # anonymous read-only search (GET, POST, /hybrid): public limit
+        # Admin paths always use the strict bucket, as do other writes, except anonymous assistant/memory POSTs, which
+        # would otherwise drain the bucket an administrator signs in with from the same address.
         is_admin = not is_events and not is_search and (
-            request.url.path.startswith(("/products/admin", "/v1/admin")) or request.method != "GET"
+            request.url.path.startswith(("/products/admin", "/v1/admin"))
+            or (request.method != "GET" and not request.url.path.startswith(_PUBLIC_WRITE_PREFIXES))
         )
         limit = (
             settings.customer_auth_rate_limit_per_minute

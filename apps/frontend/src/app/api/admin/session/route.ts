@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { buildTargetUrl, fetchAdminIdentity, hasSameOrigin } from '@/lib/admin-backend';
-import { clearLoginFailures, getLoginClientKey, loginRetryAfterSeconds, recordLoginFailure } from '@/lib/admin-login-throttle';
+import { buildTargetUrl, fetchAdminIdentity, forwardedClientHeaders, hasSameOrigin } from '@/lib/admin-backend';
+import { ACCOUNT_FAILURE_LIMIT, clearLoginFailures, getLoginClientKey, loginRetryAfterSeconds, recordLoginFailure } from '@/lib/admin-login-throttle';
 import { ADMIN_SESSION_COOKIE, adminCookieOptions, looksLikeSessionToken, readAdminSession } from '@/lib/admin-session';
 
 const backend = (path: string) => buildTargetUrl(path, 'http://unused.invalid/');
@@ -40,11 +40,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ detail: 'Enter your email and password.' }, { status: 400 });
   }
 
+  // Also throttle per account name, so rotating source addresses does not give unlimited guesses against one account.
+  const accountKey = `account:${email.toLowerCase().slice(0, 254)}`;
+  const accountRetry = loginRetryAfterSeconds(accountKey, Date.now(), ACCOUNT_FAILURE_LIMIT);
+  if (accountRetry > 0) {
+    return NextResponse.json({ detail: 'Too many failed sign-in attempts. Try again later.' }, { status: 429, headers: { 'Retry-After': String(accountRetry) } });
+  }
+
   let upstream: Response;
   try {
     upstream = await fetch(target, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...forwardedClientHeaders(request) },
       body: JSON.stringify({ email, password }),
       cache: 'no-store',
     });
@@ -54,6 +61,7 @@ export async function POST(request: Request) {
 
   if (upstream.status === 401 || upstream.status === 422) {
     recordLoginFailure(clientKey);
+    recordLoginFailure(accountKey);
     return NextResponse.json({ detail: 'Invalid email or password.' }, { status: 401 });
   }
   const session = upstream.ok ? await upstream.json().catch(() => null) : null;
@@ -62,6 +70,7 @@ export async function POST(request: Request) {
   }
 
   clearLoginFailures(clientKey);
+  clearLoginFailures(accountKey);
   const expiresAt = Math.floor(new Date(session.expires_at).getTime() / 1000);
   const maxAge = Math.max(1, expiresAt - Math.floor(Date.now() / 1000));
   // The token goes only into the HttpOnly cookie; the response body never contains it.
@@ -78,7 +87,7 @@ export async function DELETE(request: Request) {
   const target = backend('/v1/admin/auth/logout');
   if (looksLikeSessionToken(token) && target) {
     // Revoke server-side first, so a copied cookie is dead too. A failure must not trap the user signed in locally.
-    await fetch(target, { method: 'POST', headers: { 'X-Admin-Session': token }, cache: 'no-store' }).catch(() => null);
+    await fetch(target, { method: 'POST', headers: { 'X-Admin-Session': token, ...forwardedClientHeaders(request) }, cache: 'no-store' }).catch(() => null);
   }
   const response = NextResponse.json({ authenticated: false });
   response.cookies.set(ADMIN_SESSION_COOKIE, '', { ...adminCookieOptions, maxAge: 0 });
