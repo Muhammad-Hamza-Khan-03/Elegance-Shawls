@@ -160,8 +160,8 @@ const extractItems = (data: unknown): BackendProduct[] => {
 
 export const api = {
   // GET /products
-  getProducts: async (signal?: AbortSignal): Promise<Product[]> => {
-    const data = await handleResponse(await fetch(`${getApiUrl()}/products/?limit=100`, { signal, headers: apiHeaders() }));
+  getProducts: async (signal?: AbortSignal, limit = 100): Promise<Product[]> => {
+    const data = await handleResponse(await fetch(`${getApiUrl()}/products/?limit=${limit}`, { signal, headers: apiHeaders() }));
     return extractItems(data)
       .map((p) => mapBackendProduct(p))
       .filter((p: Product) => p.status === 'active');
@@ -200,7 +200,7 @@ export const api = {
 
   // GET /products/featured
   getFeaturedProducts: async (): Promise<Product[]> => {
-    const products = await api.getProducts();
+    const products = await api.getProducts(undefined, 4);
     return products.slice(0, 4);
   },
 

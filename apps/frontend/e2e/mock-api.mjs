@@ -21,7 +21,13 @@ http.createServer((request, response) => {
     response.statusCode = product ? 200 : 404;
     return response.end(JSON.stringify(product || { detail: 'Product not found' }));
   }
-  if (request.url?.startsWith('/products/')) return response.end(JSON.stringify({ items: products, next_cursor: null }));
+  if (request.url?.startsWith('/products/')) {
+    const url = new URL(request.url, 'http://127.0.0.1:4100');
+    const rawLimit = url.searchParams.get('limit');
+    const requestedLimit = rawLimit === null ? null : Number(rawLimit);
+    const items = Number.isInteger(requestedLimit) && requestedLimit >= 0 ? products.slice(0, requestedLimit) : products;
+    return response.end(JSON.stringify({ items, next_cursor: null }));
+  }
   response.statusCode = 404;
   response.end(JSON.stringify({ detail: 'Not found' }));
 }).listen(4100, '127.0.0.1');

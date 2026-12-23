@@ -109,3 +109,37 @@ describe('trace headers on storefront reads', () => {
     expect(lastHeaders(fetchMock)).toEqual({ 'X-Internal-API-Token': 'server-only-fixture' });
   });
 });
+
+describe('catalogue request bounds', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('limits the featured homepage read to the four products it renders', async () => {
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://api.test');
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ items: [], next_cursor: null }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { api } = await import('./api');
+
+    await api.getFeaturedProducts();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/products/?limit=4',
+      expect.objectContaining({ headers: expect.any(Object) }),
+    );
+  });
+
+  it('keeps checkout validation explicitly uncached', async () => {
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'http://api.test');
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ _id: 'p1', status: 'active', variants: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { api } = await import('./api');
+
+    await api.getPublishedProduct('classic-wool-shawl');
+
+    expect(fetchMock.mock.calls[0][1]).toEqual(expect.objectContaining({ cache: 'no-store' }));
+  });
+});
