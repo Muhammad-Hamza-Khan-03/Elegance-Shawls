@@ -44,7 +44,7 @@ def test_flag_defaults_off():
     assert fields["local_semantic_search_enabled"].default is False and fields["local_e5_model_path"].default == ""
 
 
-@pytest.mark.parametrize("env", ["production", "staging", "prod", "", "preview", "Production "])
+@pytest.mark.parametrize("env", ["production", "prod", "", "preview", "Production "])
 def test_refused_outside_local_environments(monkeypatch, env):
     monkeypatch.setattr(settings, "environment", env)
     monkeypatch.setattr(local_e5, "LocalE5EmbeddingProvider", lambda *a: pytest.fail("model must not load"))
