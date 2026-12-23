@@ -15,6 +15,7 @@ import { firstParagraph } from '@/lib/markdown';
 import { MarkdownText } from '@/components/common/MarkdownText';
 import { CART_VERIFICATION_TTL_MS } from '@/lib/cart';
 import { installFlushOnHide, track } from '@/lib/tracker';
+import { WishlistButton } from '@/components/product/WishlistButton';
 import { toast } from 'sonner';
 import {
   buildSingleProductMessage,
@@ -76,6 +77,7 @@ export function ProductExperience({ product, siteUrl, whatsappNumber, related = 
   }, [product]);
 
   const handleOrderClick = async (event: MouseEvent<HTMLAnchorElement>) => {
+    track({ type: 'click', payload: { target: 'whatsapp_order', product_id: product.id } });
     if (Date.now() - verifiedAtRef.current <= CART_VERIFICATION_TTL_MS) return;
     event.preventDefault();
     try {
@@ -201,6 +203,7 @@ export function ProductExperience({ product, siteUrl, whatsappNumber, related = 
               <button type="button" disabled className={`${gold} cursor-not-allowed bg-line text-ink-soft hover:brightness-100`}>Order unavailable</button>
             )}
           </div>
+          <WishlistButton slug={product.slug} />
           {(configurationError || orderError) && <p role="alert" className="mt-3 text-sm font-semibold text-ruby">{configurationError || orderError}</p>}
           {cartLine && <p className="mt-3 text-sm text-ink-soft">This variant is already in your cart. Use the cart page to adjust quantity across products.</p>}
 

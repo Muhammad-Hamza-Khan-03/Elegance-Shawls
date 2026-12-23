@@ -5,7 +5,7 @@ import { whatsappChatHref } from '@/lib/shop';
 
 const columns = [
   { title: 'Shop', links: [['Shawls', '/products?category=shawls'], ['Stoles', '/products?category=stoles'], ['Scarves', '/products?category=scarves'], ['New arrivals', '/products?sort=newest']] },
-  { title: 'Help', links: [['How ordering works', '/#how-ordering'], ['Delivery', '/delivery'], ['Returns', '/returns'], ['Contact', '/contact']] },
+  { title: 'Help', links: [['How ordering works', '/#how-ordering'], ['Delivery', '/delivery'], ['Returns', '/returns'], ['FAQ', '/faq'], ['Size guide', '/size-guide'], ['Contact', '/contact']] },
   { title: 'About', links: [['Privacy', '/privacy'], ['Terms', '/terms']] },
 ] as const;
 

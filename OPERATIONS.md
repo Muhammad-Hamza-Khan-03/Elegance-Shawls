@@ -26,6 +26,8 @@ It alerts once when a problem starts and once when it recovers. It covers: any p
 
 Logs: Caddy writes JSON access logs with the `X-Admin-Key`, `X-Admin-Session`, `X-Internal-API-Token`, `Cookie`, `Authorization` and `Set-Cookie` headers removed and adds an `X-Request-ID`. The backend logs one JSON line per request (request ID, method, path, status, duration) and never logs headers, query strings, bodies or client addresses. Operators read them with `docker compose logs proxy backend`. Configure Docker's log rotation (`max-size`, `max-file`) or ship logs to central storage, and restrict access to the host. Never log `X-Admin-Key`, `X-Admin-Session`, admin passwords, database credentials, customer WhatsApp messages, addresses or payment details.
 
+Error capture (issue #146): unhandled backend exceptions and storefront error boundaries (`src/app/error.tsx`, `global-error.tsx`) call a reporter hook that is a no-op until one is installed (`observability.errors.set_reporter`, `src/lib/report-error.ts`). Reports carry only request ID, route template, status, exception type and `RELEASE_SHA`; never the message, query string, headers or body. No provider is chosen or configured.
+
 ## Backup and restore
 
 **Status: code foundation built (M1-S5, issue #105); nothing is activated.** No backup has ever run against a shared or production database, no off-server destination exists, nothing is scheduled, and no restore has been drilled outside disposable test containers. Treat the "encrypted backup", "pre-launch backup" and "isolated restore drill" launch items as **still open** until the owner steps below are done and evidence is recorded.
@@ -91,6 +93,10 @@ The repository cannot verify any of these; each is a separate decision.
 2. **Provide credentials through the deployment secret manager** (bucket credentials scoped to one bucket with no delete-bucket rights, the backup role password, the encryption passphrase kept apart from the backups), and generate the passphrase.
 3. **Separately authorize scheduling and production activation**: choosing the scheduler and host, the alert channel for non-zero exits and for `check-freshness`, the first production backup, the first drill against it, and recording the evidence. Agents and CI never run backups against production.
 4. Until 1-3 are done and a drill on a real off-server copy has passed, no document may claim backups exist.
+
+## Service level objectives and load smoke
+
+`deploy/slo/slos.json` holds proposed objectives (p95 latency and error rate) for the public read paths; they are proposals to confirm after measuring (issue #86), not guarantees. `node deploy/slo/load_smoke.mjs <api-base-url> [requests] [concurrency]` runs a dependency-free load smoke against them (read-only public endpoints only; exit 1 when an objective is missed). Run it against local or staging, never as a stress test against production. It is not a replacement for k6 or a capacity study; its own logic is tested with `node --test deploy/slo/load_smoke.test.mjs`. Nothing here is scheduled or wired to alerts.
 
 ## Incident response
 

@@ -14,6 +14,7 @@ const navLinks: { href: string; label: string; chevron?: boolean }[] = [
   { href: '/products?category=scarves', label: 'Scarves' },
   { href: '/products?sort=newest', label: 'New arrivals' },
   { href: '/#colour', label: 'Shop by colour' },
+  { href: '/wishlist', label: 'Saved' },
   ...accountLink,
 ];
 
